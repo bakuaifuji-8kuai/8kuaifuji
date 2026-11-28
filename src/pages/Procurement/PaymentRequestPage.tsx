@@ -71,13 +71,10 @@ export default function PaymentRequestPage() {
     );
   }, [contractLedgers]);
 
-  const contractOptions = [
-    { value: '', label: '-- 请选择代理合同（自办展/合办展 + 代理合同）--' },
-    ...payableContracts.map((c) => ({
-      value: c.id,
-      label: `${c.contractNo} · ${c.contractName}（${fmt(c.amount)}）`,
-    })),
-  ];
+  const contractOptions = payableContracts.map((c) => ({
+    value: c.id,
+    label: `${c.contractNo} · ${c.contractName}（${fmt(c.amount)}）`,
+  }));
 
   // ========== 搜索筛选（字段尽量多：应用式） ==========
   const [f, setF] = useState({
@@ -181,6 +178,15 @@ export default function PaymentRequestPage() {
     const percent = v === '' ? undefined : Number(v);
     const amount = percent != null && form.contractAmount ? Math.round(form.contractAmount * percent) / 100 : undefined;
     update({ paidPercent: percent, requestAmount: amount });
+  };
+
+  /** 本次申请付款变化 → 付款比例自动反算（= 金额 / 合同金额 × 100%，保留 2 位） */
+  const handleAmountChange = (v: string) => {
+    const amount = v === '' ? undefined : Number(v);
+    const percent = amount != null && form.contractAmount
+      ? Math.round((amount / form.contractAmount) * 10000) / 100
+      : undefined;
+    update({ requestAmount: amount, paidPercent: percent });
   };
 
   // ========== 付款说明材料上传（附件字段） ==========
@@ -429,7 +435,8 @@ export default function PaymentRequestPage() {
           )
         }
       >
-        <div className="max-h-[62vh] overflow-y-auto pr-1 space-y-5">
+        {/* 内容不做内层滚动（Modal 自带唯一滚动区），避免 Windows 上滚动条临界出现/消失引起的持续抖动 */}
+        <div className="space-y-5">
           {/* ===== 一、选择代理合同 ===== */}
           <div>
             <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
@@ -476,17 +483,23 @@ export default function PaymentRequestPage() {
                     disabled={isDetail}
                     value={form.paidPercent ?? ''}
                     onChange={(e) => handlePercentChange(e.target.value)}
-                    placeholder="按合同金额的百分比"
+                    placeholder="填比例自动算金额"
+                    title="与本次申请付款双向联动：填比例算金额，填金额反算比例"
                     className="w-full h-9 px-3 pr-7 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span>
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700">本次申请付款（元）</label>
-                <div className="h-9 px-3 flex items-center border border-slate-200 rounded-lg bg-slate-50 text-sm font-semibold text-indigo-600">
-                  {fmt(form.requestAmount)}
-                </div>
+                <label className="block text-sm font-medium text-slate-700">本次申请付款（元）<span className="text-red-500">*</span></label>
+                <input
+                  type="number" min="0" step="0.01"
+                  disabled={isDetail || !form.contractId}
+                  value={form.requestAmount ?? ''}
+                  onChange={(e) => handleAmountChange(e.target.value)}
+                  placeholder="填金额自动反算比例"
+                  className="w-full h-9 px-3 border border-slate-300 rounded-lg text-sm font-semibold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                />
               </div>
               <div className="space-y-1">
                 <label className="block text-sm font-medium text-slate-700">累计申请付款（元）</label>

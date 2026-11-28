@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-11-28 13:34 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-11-28 15:07 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-11-28",
     "entries": [
+      {
+        "type": "fix",
+        "scope": "综合",
+        "title": "付款申请删除发票类型/税率字段，附件改为付款说明材料单分类上传",
+        "commit": "945e745"
+      },
       {
         "type": "feat",
         "scope": "合同",
@@ -922,7 +928,7 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-11-28 13:34';
+export const AUTO_GENERATED_AT = '2026-11-28 15:07';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
