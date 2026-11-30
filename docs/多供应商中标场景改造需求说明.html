@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>支持一个招采执行多个中标供应商——改造需求描述文档</title>
+<title>支持一个招采执行多个中标供应商——系统改造需求描述文档</title>
 <style>
   :root {
     --bg: #F8FAFC;
@@ -36,39 +36,32 @@
     line-height: 1.75;
     font-size: 15.5px;
   }
-  .page { max-width: 1000px; margin: 0 auto; padding: 0 24px 64px; }
+  .page { max-width: 1020px; margin: 0 auto; padding: 0 24px 64px; }
 
-  /* ===== 封面头部 ===== */
-  header.doc-header { padding: 64px 8px 40px; position: relative; }
+  header.doc-header { padding: 60px 8px 36px; position: relative; }
   .doc-badge {
     display: inline-flex; align-items: center; gap: 8px;
     padding: 6px 16px; border-radius: 999px;
     background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.25);
     color: var(--accent); font-size: 13.5px; font-weight: 600; letter-spacing: 0.05em;
   }
-  .doc-badge::before {
-    content: ""; width: 8px; height: 8px; border-radius: 50%;
-    background: var(--accent-grad);
-  }
+  .doc-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-grad); }
   h1.doc-title {
-    margin-top: 22px; font-size: 34px; font-weight: 800; line-height: 1.35;
+    margin-top: 22px; font-size: 33px; font-weight: 800; line-height: 1.4;
     background: var(--accent-grad);
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent; color: var(--accent);
   }
-  .doc-subtitle { margin-top: 12px; font-size: 17px; color: var(--muted); font-weight: 500; }
-  .doc-meta {
-    margin-top: 26px; display: flex; flex-wrap: wrap; gap: 12px;
-  }
+  .doc-subtitle { margin-top: 12px; font-size: 16.5px; color: var(--muted); font-weight: 500; max-width: 880px; }
+  .doc-meta { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; }
   .doc-meta span {
     padding: 6px 14px; border-radius: 8px; font-size: 13.5px;
     background: var(--surface); border: 1px solid var(--rule); color: var(--muted);
   }
   .doc-meta b { color: var(--ink); font-weight: 600; }
 
-  /* ===== 目录导航 ===== */
   nav.toc {
-    margin: 8px 0 40px; padding: 18px 22px;
+    margin: 6px 0 38px; padding: 18px 22px;
     background: var(--surface); border: 1px solid var(--rule); border-radius: 14px;
     box-shadow: 0 2px 10px rgba(30,41,59,0.05);
     display: flex; flex-wrap: wrap; gap: 8px;
@@ -80,34 +73,32 @@
   }
   nav.toc a:hover { color: var(--accent); background: rgba(99,102,241,0.07); border-color: rgba(99,102,241,0.25); }
 
-  /* ===== 章节 ===== */
-  section.chapter { margin-top: 48px; }
+  section.chapter { margin-top: 46px; }
   .ch-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; }
   .ch-num {
-    font-size: 15px; font-weight: 800; letter-spacing: 0.1em;
+    font-size: 15px; font-weight: 800; letter-spacing: 0.1em; white-space: nowrap;
     background: var(--accent-grad);
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent; color: var(--accent);
   }
-  h2.ch-title { font-size: 24px; font-weight: 700; color: var(--ink); }
-  .ch-line { height: 3px; width: 72px; border-radius: 3px; background: var(--accent-grad); margin: 6px 0 20px; }
+  h2.ch-title { font-size: 23px; font-weight: 700; color: var(--ink); }
+  .ch-line { height: 3px; width: 72px; border-radius: 3px; background: var(--accent-grad); margin: 6px 0 18px; }
 
   h3.sub-title {
-    margin: 28px 0 12px; font-size: 17.5px; font-weight: 700; color: var(--ink);
+    margin: 26px 0 10px; font-size: 17.5px; font-weight: 700; color: var(--ink);
     padding-left: 12px; border-left: 4px solid var(--accent);
   }
   p.body-text { margin: 10px 0; color: #334155; }
   mark.key { background: none; color: var(--accent); font-weight: 600; }
 
-  /* ===== 卡片 ===== */
   .card {
     background: var(--surface); border: 1px solid var(--rule); border-radius: 14px;
-    padding: 22px 24px; margin: 14px 0;
+    padding: 20px 24px; margin: 14px 0;
     box-shadow: 0 2px 10px rgba(30,41,59,0.05);
     transition: box-shadow .3s ease, transform .3s ease;
   }
   .card:hover { box-shadow: 0 8px 22px rgba(30,41,59,0.09); transform: translateY(-2px); }
-  .card-title { font-size: 16.5px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+  .card-title { font-size: 16.5px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .card-title .dot {
     width: 26px; height: 26px; border-radius: 8px; flex: none;
     background: var(--accent-grad);
@@ -119,12 +110,11 @@
     background: rgba(99,102,241,0.08); color: var(--accent); border: 1px solid rgba(99,102,241,0.25);
     white-space: nowrap;
   }
+  .card-role { font-size: 13.5px; color: var(--faint); margin: 0 0 10px 36px; }
+  .card-role b { color: var(--muted); font-weight: 600; }
 
-  /* ===== 列表 ===== */
   ul.feat { list-style: none; }
-  ul.feat li {
-    position: relative; padding: 5px 0 5px 24px; color: #334155;
-  }
+  ul.feat li { position: relative; padding: 5px 0 5px 24px; color: #334155; }
   ul.feat li::before {
     content: ""; position: absolute; left: 4px; top: 14px;
     width: 8px; height: 8px; border-radius: 3px;
@@ -138,9 +128,8 @@
     background: var(--faint); left: 6px; top: 13px;
   }
 
-  /* ===== 表格 ===== */
-  .table-wrap { overflow-x: auto; overflow-y: auto; max-height: 640px; border: 1px solid var(--rule); border-radius: 12px; margin: 16px 0; background: var(--surface); }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+  .table-wrap { overflow-x: auto; overflow-y: auto; max-height: 680px; border: 1px solid var(--rule); border-radius: 12px; margin: 16px 0; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 680px; }
   thead th {
     background: linear-gradient(180deg, #F8FAFF, #F3F1FD);
     color: var(--ink); font-weight: 700; text-align: left;
@@ -151,31 +140,24 @@
   tbody tr:nth-child(even) { background: #FAFBFF; }
   tbody tr:hover { background: rgba(99,102,241,0.05); }
   td b { color: var(--ink); }
-  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-  .pill.p1 { background: rgba(99,102,241,0.1); color: var(--accent); }
-  .pill.ok { background: rgba(16,185,129,0.1); color: var(--success); }
-  .pill.warn { background: rgba(245,158,11,0.12); color: var(--warning); }
 
-  /* ===== 流程条 ===== */
-  .flow { display: flex; flex-wrap: wrap; gap: 0; align-items: stretch; margin: 20px 0; }
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; margin: 20px 0; }
   .flow-step {
-    flex: 1 1 130px; min-width: 130px; position: relative;
+    flex: 1 1 150px; min-width: 150px; position: relative;
     background: var(--surface); border: 1px solid var(--rule); border-radius: 12px;
-    padding: 14px 12px; text-align: center; margin: 0 18px 10px 0;
+    padding: 13px 12px; text-align: center; margin: 0 20px 10px 0;
     box-shadow: 0 2px 8px rgba(30,41,59,0.05);
   }
   .flow-step::after {
-    content: "→"; position: absolute; right: -16px; top: 50%; transform: translateY(-50%);
+    content: "→"; position: absolute; right: -17px; top: 50%; transform: translateY(-50%);
     color: var(--faint); font-size: 16px; font-weight: 700;
   }
   .flow-step:last-child { margin-right: 0; }
   .flow-step:last-child::after { display: none; }
   .flow-step .f-name { font-weight: 700; font-size: 14.5px; color: var(--ink); }
-  .flow-step .f-desc { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+  .flow-step .f-desc { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.55; }
   .flow-step.hot { border-color: rgba(99,102,241,0.5); background: linear-gradient(180deg, #fff, #F6F4FF); }
-  .flow-step.hot .f-name { background: var(--accent-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: var(--accent); }
 
-  /* ===== 规则卡 ===== */
   .rule-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 14px 0; }
   .rule-card {
     background: var(--surface); border: 1px solid var(--rule); border-radius: 12px;
@@ -189,29 +171,30 @@
   .b-warning { background: var(--warning); }
   .b-danger { background: var(--danger); }
   .b-info { background: var(--info); }
+  .b-purple { background: var(--accent2); }
 
-  /* ===== 提示条 ===== */
   .callout {
     border-radius: 12px; padding: 14px 18px; margin: 14px 0; font-size: 14.5px;
-    border: 1px solid; line-height: 1.7;
+    border: 1px solid; line-height: 1.75;
   }
   .callout.info { background: rgba(59,130,246,0.06); border-color: rgba(59,130,246,0.3); color: #1E40AF; }
   .callout.tint { background: rgba(99,102,241,0.06); border-color: rgba(99,102,241,0.3); color: #4338CA; }
   .callout.green { background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.3); color: #047857; }
+  .callout.amber { background: rgba(245,158,11,0.07); border-color: rgba(245,158,11,0.35); color: #92400E; }
 
-  /* ===== 页脚 ===== */
   footer.doc-footer {
-    margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--rule);
+    margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--rule);
     display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
     color: var(--faint); font-size: 13px;
   }
 
   @media (max-width: 768px) {
     body { font-size: 14.5px; }
-    h1.doc-title { font-size: 26px; }
+    h1.doc-title { font-size: 25px; }
     .rule-grid { grid-template-columns: 1fr; }
     .page { padding: 0 14px 48px; }
     .card { padding: 16px; }
+    .card-role { margin-left: 0; }
     thead th, tbody td { padding: 9px 10px; }
   }
   @media print {
@@ -227,12 +210,12 @@
 
   <header class="doc-header">
     <span class="doc-badge">需求描述文档 · 招采及合约管理</span>
-    <h1 class="doc-title">支持一个招采执行多个中标供应商<br>——系统改造功能说明</h1>
-    <p class="doc-subtitle">围绕"一份招采需求可由多家供应商分别中标、分别签订合同"的业务口径变更，对招采执行、报价、合同、档案取价四个环节进行的成套改造说明</p>
+    <h1 class="doc-title">支持一个招采执行多个中标供应商<br>——系统改造需求描述文档</h1>
+    <p class="doc-subtitle">围绕"一份招采需求（招采执行工单）可由多家供应商同时中标、按中标供应商分别签订合同、合同金额按项目归类预警"的业务模式，系统在招采执行定标、供应商报价、合同签订、合同台账、金额预警、档案取价六个环节所做的成套改造说明。改造覆盖全部十一种采购方式，不区分线上线下。</p>
     <div class="doc-meta">
       <span>编制日期：<b>2026年11月30日</b></span>
-      <span>涉及模块：<b>招采及合约管理</b></span>
-      <span>改造轮次：<b>四轮（定标 → 合同 → 取价 → 报价）</b></span>
+      <span>涉及模块：<b>招采及合约管理、基础档案</b></span>
+      <span>改造批次：<b>六个批次（签约链路 → 项目归类 → 定标模型 → 合同口径 → 取价贯通 → 报价整单）</b></span>
       <span>文档性质：<b>需求与功能说明（不含技术实现）</b></span>
     </div>
   </header>
@@ -240,11 +223,12 @@
   <nav class="toc">
     <a href="#ch1">一、改造背景与目标</a>
     <a href="#ch2">二、业务场景总览</a>
-    <a href="#ch3">三、改造内容总览</a>
+    <a href="#ch3">三、改造批次总览</a>
     <a href="#ch4">四、改动页面与功能说明</a>
-    <a href="#ch5">五、关键业务规则汇总</a>
-    <a href="#ch6">六、数据联动与业务链路</a>
-    <a href="#ch7">七、不涉及范围</a>
+    <a href="#ch5">五、适用采购方式与业务口径</a>
+    <a href="#ch6">六、关键业务规则汇总</a>
+    <a href="#ch7">七、数据联动与业务链路</a>
+    <a href="#ch8">八、不涉及范围</a>
   </nav>
 
   <!-- ============ 一、改造背景与目标 ============ -->
@@ -253,15 +237,22 @@
     <div class="ch-line"></div>
 
     <h3 class="sub-title">为什么要改</h3>
-    <p class="body-text">原系统招采业务的定标与签约是<mark class="key">"一个招采执行只对应一家中标供应商"</mark>的单点模式。实际业务中，同一批采购需求往往需要由多家供应商分块承接：例如展馆强电与照明由电力公司中标、展架与地铺由装演公司中标，随后分别签合同、分别供货。旧模式无法表达这种"一家需求、多家成交"的结构，导致定标、签约、档案取价三个环节的口径全部失衡。</p>
+    <p class="body-text">原系统招采业务是<mark class="key">"一个招采执行只对应一家中标供应商、一份合同"</mark>的单点模式。实际业务中，同一批采购需求往往需要由多家供应商分块承接：例如展馆强电与照明由电力公司中标、展架与地铺由装演公司中标，随后每家中标供应商各签一份合同、分别履约付款。旧模式无法表达这种"一家需求、多家成交、多份合同"的结构，导致定标、签约、台账、预警、档案取价五个环节的口径全部失衡，具体表现为：</p>
+    <ul class="feat">
+      <li>招采执行定标只能选一家供应商，无法登记多家同时中标；</li>
+      <li>合同签订按"一份合同包打天下"设计，无法按中标供应商拆分签约，也无法防止同一明细被重复签给不同合同；</li>
+      <li>合同台账缺少"所属项目"维度，同一项目下多份合同的金额无法归类汇总；</li>
+      <li>金额预警按单份合同对比预算，多家分签后要么误报超支、要么漏报警；</li>
+      <li>供应商报价可以按单条物资拆开采纳，出现"一家供应商部分物资中标"的歧义状态。</li>
+    </ul>
 
     <h3 class="sub-title">改造后要达成什么</h3>
     <ul class="feat">
-      <li><b>定标环节</b>：一个招采工单可登记多家中标供应商，每家中标供应商形成一份独立的中标名单记录，后续分别签约。</li>
-      <li><b>价格口径</b>：单价唯一记录在招采工单的清单明细行上，每条明细一个执行单价；中标供应商名单只登记供应商与税率口径，不再登记单价。</li>
-      <li><b>签约环节</b>：一份需求可按多家中标供应商各签一份合同；合同金额口径只展示不含税总价与含税总价，单价不重复出现在合同上。</li>
-      <li><b>档案取价</b>：同一需求存在多份合同时，通过"物资档案默认有效合同"标记唯一确定物资取价来源，且可更换。</li>
-      <li><b>报价环节</b>：供应商报价按整张报价单整体采纳或整体驳回，不再按单条物资拆开采纳，一家报价单对应一个成交供应商，杜绝"半家中标"的歧义状态。</li>
+      <li><b>定标环节</b>：一个招采执行工单可登记多家中标供应商，形成需求级中标供应商名单；单价唯一记录在工单清单明细行上，中标名单只登记供应商与税率口径。<b>该模型对全部采购方式普适，不预设单家中标或多家中标</b>。</li>
+      <li><b>签约环节</b>：一份需求按多家中标供应商各签一份合同，一份合同只对应一个供应商；签约时逐明细按定标结果选择供应商组合，已签约组合锁死、防止重复签约。</li>
+      <li><b>台账与预警环节</b>：合同表单、合同台账、预警看板统一增加"所属项目"维度，同一项目下多份按明细签约的合同按项目归类做金额预警；需求明细级聚合预警准确识别"多份合同全额分签"与"真正的超支"。</li>
+      <li><b>档案取价环节</b>：同一需求存在多份合同时，通过"物资档案默认有效合同"标记唯一确定物资取价来源，且可随时更换；需求选料、清单导入、物资档案、服务档案四处取价口径一致。</li>
+      <li><b>报价环节</b>：供应商报价按整张报价单整体采纳或整体驳回，一家报价单对应一个成交供应商，杜绝"半家中标"的歧义状态。</li>
     </ul>
   </section>
 
@@ -270,12 +261,12 @@
     <div class="ch-head"><span class="ch-num">第二章</span><h2 class="ch-title">业务场景总览</h2></div>
     <div class="ch-line"></div>
 
-    <p class="body-text">改造覆盖招采全链路的四个关键环节。整条链路的协作关系如下：</p>
+    <p class="body-text">改造覆盖招采全链路的六个关键环节，协作关系如下：</p>
 
     <div class="flow">
       <div class="flow-step">
         <div class="f-name">招采计划 / 需求申请</div>
-        <div class="f-desc">登记采购明细，选料与导入时优先取默认合同价</div>
+        <div class="f-desc">登记采购明细；选料与导入时优先取默认合同价</div>
       </div>
       <div class="flow-step hot">
         <div class="f-name">供应商报价</div>
@@ -283,11 +274,15 @@
       </div>
       <div class="flow-step hot">
         <div class="f-name">招采执行定标</div>
-        <div class="f-desc">一个工单多家供应商中标，单价归明细、名单登记税率</div>
+        <div class="f-desc">一个工单多家供应商中标；单价归明细、名单登记税率</div>
       </div>
       <div class="flow-step hot">
         <div class="f-name">合同签订</div>
-        <div class="f-desc">一供应商一合同，金额只看含税与不含税双总价</div>
+        <div class="f-desc">一供应商一合同，逐明细按定标结果签约、防重复</div>
+      </div>
+      <div class="flow-step hot">
+        <div class="f-name">合同台账 / 金额预警</div>
+        <div class="f-desc">按所属项目归类汇总金额，明细级聚合预警</div>
       </div>
       <div class="flow-step">
         <div class="f-name">物资档案取价</div>
@@ -296,46 +291,58 @@
     </div>
 
     <div class="callout tint">
-      <b>多供应商中标的核心场景示例</b>：某展会筹备需求包含"展馆强电改造"与"展架地铺装演"两类物资。定标时，电力公司以强电类物资的整单报价中选、装演公司以展架类工单的整单报价中选——同一采购需求产生两份中标名单记录；签约时按两家供应商分别签订两份合同；物资档案查询强电物资价格时取电力公司那份被标记为"默认"的合同。
+      <b>多供应商中标的核心场景示例</b>：某展会筹备需求包含"展馆强电改造"与"展架地铺装演"两类物资，预算合计一百万元。定标时，电力公司中标强电类明细、装演公司中标展架类明细——同一份招采需求产生两家中标供应商；签约时电力公司、装演公司分别按各自承接的明细全额签订一份合同（共两份，合同台账各记一条，同属"所属项目＝某展会筹备"）；金额预警按项目归类汇总两份合同金额，需求明细级预警按"每份合同是全额签的"口径判定，不会误报超支；物资档案查询强电物资价格时，取电力公司那份被标记为"物资档案默认有效合同"的价格。
     </div>
   </section>
 
-  <!-- ============ 三、改造内容总览 ============ -->
+  <!-- ============ 三、改造批次总览 ============ -->
   <section class="chapter" id="ch3">
-    <div class="ch-head"><span class="ch-num">第三章</span><h2 class="ch-title">改造内容总览</h2></div>
+    <div class="ch-head"><span class="ch-num">第三章</span><h2 class="ch-title">改造批次总览</h2></div>
     <div class="ch-line"></div>
 
-    <p class="body-text">本次成套改造按四个轮次推进，各轮次的改造主题、解决的业务问题如下：</p>
+    <p class="body-text">本次成套改造按六个批次推进，各批次解决的业务问题如下：</p>
 
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>轮次</th><th>改造主题</th><th>解决的业务问题</th><th>涉及环节</th></tr>
+          <tr><th>批次</th><th>改造主题</th><th>解决的业务问题</th><th>涉及环节与页面</th></tr>
         </thead>
         <tbody>
           <tr>
-            <td><b>第一轮</b></td>
+            <td><b>第一批</b></td>
+            <td>需求明细级合同聚合预警</td>
+            <td>多供应商分签后，同一需求明细对应多份合同；预警若把所有合同金额相加对比预算，会把"正常分签"误判为"超支"</td>
+            <td>合同台账（关联合同链路、详情弹窗）、招采预警看板</td>
+          </tr>
+          <tr>
+            <td><b>第二批</b></td>
+            <td>按中标记录签约</td>
+            <td>一份合同只对应一个供应商；签约时需要按定标结果逐明细勾选供应商组合，并防止同一明细被签进多份合同</td>
+            <td>合同签订页、目录内供应商报价页</td>
+          </tr>
+          <tr>
+            <td><b>第三批</b></td>
+            <td>所属项目与同项目金额归类预警</td>
+            <td>同一项目下多份按明细签约的合同分散在台账各处，缺少项目维度归集，金额预警无法按项目整体把握</td>
+            <td>合同签订页、合同台账页、招采预警看板</td>
+          </tr>
+          <tr>
+            <td><b>第四批</b></td>
             <td>招采执行定标模型重构</td>
-            <td>旧模型一份工单只能定一家供应商、单价记在中标名单上，无法支撑多家成交；税率口径与合同清单内外不匹配</td>
-            <td>招采执行（定标）</td>
+            <td>旧模型一份工单只能定一家供应商、单价记在中标名单上，无法支撑多家成交；税率口径与框架合同清单内外不匹配</td>
+            <td>招采执行页（定标）</td>
           </tr>
           <tr>
-            <td><b>第二轮</b></td>
-            <td>合同签订与默认合同适配</td>
-            <td>一份需求按多家中标供应商各签一份合同后，合同页仍按单价口径展示；同一需求多份合同导致物资取价无法确定取哪份</td>
-            <td>合同签订</td>
+            <td><b>第五批</b></td>
+            <td>合同双总价口径与默认有效合同</td>
+            <td>一份需求按多家中标供应商各签一份合同后，合同页按单价口径展示已不成立；物资档案取价无法确定取哪份合同</td>
+            <td>合同签订页、招采需求申请管理页、物资档案页、服务产品档案页</td>
           </tr>
           <tr>
-            <td><b>第三轮</b></td>
-            <td>取价链路全面贯通</td>
-            <td>需求选料、清单导入、物资与服务档案查价时未接入"默认有效合同"，多合同场景下取价来源不唯一</td>
-            <td>需求申请、物资档案、服务产品档案</td>
-          </tr>
-          <tr>
-            <td><b>第四轮</b></td>
+            <td><b>第六批</b></td>
             <td>报价整单中标</td>
-            <td>报价可按单条物资拆开采纳，产生"一家供应商部分物资中标"的歧义状态，与新定标口径冲突</td>
-            <td>供应商报价、小程序报价端</td>
+            <td>报价可按单条物资拆开采纳，产生"一家供应商部分物资中标"的歧义状态，与多家中标、按家签约的新口径冲突</td>
+            <td>目录内供应商报价页、小程序报价模拟端</td>
           </tr>
         </tbody>
       </table>
@@ -347,28 +354,32 @@
     <div class="ch-head"><span class="ch-num">第四章</span><h2 class="ch-title">改动页面与功能说明</h2></div>
     <div class="ch-line"></div>
 
-    <p class="body-text">以下按业务环节顺序，逐页罗列本次改造涉及的页面及其功能变化。</p>
+    <p class="body-text">以下按业务环节顺序，逐页罗列本次改造涉及的十个页面（端）及其功能变化。</p>
 
     <!-- 4.1 招采执行 -->
     <div class="card">
       <div class="card-title"><span class="dot">一</span>招采执行页（定标环节）<span class="tag">定标模型重构</span></div>
+      <p class="card-role"><b>页面定位：</b>招采采购方式执行与定标的核心作业页，覆盖全部十一种采购方式的工单登记、审批、发布、报价、评审、定标全流程。</p>
       <ul class="feat">
-        <li><b>多家中标供应商</b>：一个招采工单允许登记多家中标供应商，每家形成一份独立的中标名单记录；后续可按每家中标供应商分别签订合同。</li>
-        <li><b>单价下沉到清单明细</b>：中标单价不再记录在中标供应商名单上，改为唯一记录在工单的清单明细行上——每条明细一个执行单价；中标名单只登记供应商与税率口径。</li>
-        <li><b>税率按清单类型分流</b>：
+        <li><b>需求级多家中标名单</b>：定标不再局限于一家供应商——一个工单可同时登记多家中标供应商，形成需求级中标名单并贯穿该需求全部明细行；<b>任何采购方式的需求都可能定标给多家，系统不预设单家或多家</b>。</li>
+        <li><b>单价下沉到清单明细</b>：中标单价不再记录在中标供应商名单上，改为唯一记录在工单的清单明细行上——每条明细一个执行单价，所有中标供应商共用明细单价；中标名单只登记供应商与税率口径，供应商之间的差异只体现在税率上。</li>
+        <li><b>税率按框架合同清单类型分流</b>：
           <ul>
-            <li>框架合同清单内的需求：税率与单价由生效框架合同自动带出并锁定，不允许修改；</li>
-            <li>框架合同清单外、新增供应商目录的需求：定标时在中标供应商名单上人工登记税率，清单明细不再设税率列。</li>
+            <li>框架合同清单内的需求：中标供应商与税率由生效框架合同自动带出并锁定，无需人工确定供应商、价格与税率；</li>
+            <li>框架合同清单外、新增供应商目录的需求：定标时在中标结果区勾选多家中标供应商，税率在中标供应商名单上登记，清单明细统一填执行单价，明细行不设税率列。</li>
           </ul>
         </li>
-        <li><b>金额口径联动</b>：清单明细金额＝执行单价×数量；合同签订时逐明细从需求明细取执行单价，税率按名单口径带入。</li>
-        <li><b>功能说明同步</b>：页面内置的操作说明更新为新定标规则（单价归属、税率分流、多家中标）。</li>
+        <li><b>定标校验</b>：清单外、新增供应商目录的需求定标时必须勾选中标供应商，防止漏定；定标结果区改版为"需求级多家中标"展示，明确单价在清单明细填写。</li>
+        <li><b>定标兜底</b>：未人工定标时，系统按各供应商报价中的最低合格报价自动兜底确定中标结果，保证流程不中断。</li>
+        <li><b>线下采购方式适配</b>：线下录入类采购方式（询比、竞价、谈判、直接采购、电子商城、法定招标、自愿招标、随机抽取）的工单同样走需求级多家中标定标，报价由采购专员线下收集后在系统登记定标结果。</li>
+        <li><b>功能说明同步</b>：页面内置操作说明更新为新定标规则（单价归属、税率分流、多家中标）。</li>
       </ul>
     </div>
 
     <!-- 4.2 目录内供应商报价 -->
     <div class="card">
       <div class="card-title"><span class="dot">二</span>目录内供应商报价页<span class="tag">整单中标改造</span></div>
+      <p class="card-role"><b>页面定位：</b>框架协议采购-目录内比价（唯一线上报价采购方式）的报价管理页，提供按物资、按报价单、按工单三个视图，是采购方裁决供应商报价的工作台。</p>
       <ul class="feat">
         <li><b>整单裁决口径确立</b>：报价按整张报价单整体采纳或整体驳回，不再按单条物资维度拆开采纳；一家报价单对应一个成交供应商，中选规则为含税总价最低的报价单整体中选，并列最低价时由采购方人工指定。</li>
         <li><b>裁决入口唯一化</b>：整单采纳、整单驳回操作收敛到"按报价单视图"，作为唯一裁决入口。</li>
@@ -377,27 +388,21 @@
         <li><b>整单回写</b>：只有整单采纳的报价才能回写工单；回写时将该报价单的全部物资明细一次性写入工单清单明细，形成每条明细的执行单价；未采纳的报价点击回写会被拦截并提示先完成整单采纳。</li>
         <li><b>明细状态镜像</b>：整单采纳或驳回时，统一写入该报价单全部物资明细的采纳标记——明细行状态始终等于整单裁决结果，保证查询一致。</li>
         <li><b>筛选与演示数据同步</b>：状态筛选条件去掉"部分采纳"选项；演示工单与报价数据重建为整单中标场景，可完整演练"整单采纳 → 回写工单"流程。</li>
+        <li><b>移除删除入口</b>：报价列表不再提供删除报价单的按钮，报价数据一经提交即保留痕迹，防止裁决后数据被物理删除导致定标依据缺失。</li>
         <li><b>功能说明同步</b>：页面内置操作说明全面改写为整单口径（操作流程、操作清单、状态流转三处同步更新）。</li>
       </ul>
     </div>
 
-    <!-- 4.3 小程序报价模拟端 -->
+    <!-- 4.3 合同签订 -->
     <div class="card">
-      <div class="card-title"><span class="dot">三</span>小程序报价模拟端<span class="tag">说明衔接</span></div>
+      <div class="card-title"><span class="dot">三</span>合同签订页（招采类合同）<span class="tag">按中标记录签约 + 多合同适配</span></div>
+      <p class="card-role"><b>页面定位：</b>招采类合同的新增与编辑页，承接招采执行定标结果，按中标供应商逐家生成合同。</p>
       <ul class="feat">
-        <li><b>填报逻辑不变</b>：供应商仍按报价单逐条填报物资不含税单价与税率，提交整张报价单——该逻辑与整单中标口径天然兼容，无需改动。</li>
-        <li><b>采纳标记自然一致</b>：由于后台整单采纳时统一写入全部物资明细的采纳标记，报价单内每条物资行的"已采纳 / 已驳回"标记自动与整单结果一致。</li>
-        <li><b>新增功能说明入口</b>：页面增加"功能操作说明"按钮，说明内容覆盖报价填法与后台定标规则的衔接——整张报价单整体中选、含税总价最低者成交、一家报价单对应一个成交供应商。</li>
-      </ul>
-    </div>
-
-    <!-- 4.4 合同签订 -->
-    <div class="card">
-      <div class="card-title"><span class="dot">四</span>合同签订页<span class="tag">多合同适配</span></div>
-      <ul class="feat">
-        <li><b>多供应商分别签约</b>：一份招采需求可按多家中标供应商各签一份合同，合同与中标供应商一一对应。</li>
-        <li><b>金额口径卡改双总价</b>：合同页顶部金额口径卡只显示<b>不含税总价</b>与<b>含税总价</b>两个金额（总价＝各明细执行单价×数量之和），不再显示单价——单价已下沉至需求明细行，合同上重复展示会造成口径混乱。</li>
-        <li><b>税率口径切换</b>：支持选择按含税价签或按不含税价签；按不含税价签时含税总价作对应换算显示。</li>
+        <li><b>一合同一供应商</b>：招采类合同新增供应商字段——选择关联需求后自动带出该需求的中标供应商；一份合同只对应一个供应商，历史数据中涉及多家供应商的明细自动锁定第一家并剔除其他家。</li>
+        <li><b>按中标记录签约</b>：新增合同时，关联需求明细区展示每条明细的<b>定标结果（中标供应商、执行单价、总价）</b>，替代原来的预算列；明细按"明细 × 供应商"展开成行，采购方逐行勾选本次合同要签约的明细组合。</li>
+        <li><b>已签约锁死与防重复校验</b>：已被其他合同签约的"明细 + 供应商"组合在勾选区锁死不可再选，并做防重复签约校验——同一明细不会被两家不同的合同重复买走，杜绝超签。</li>
+        <li><b>多供应商分别签约</b>：需求级中标名单中的每家中标供应商各对应一份合同；表单默认选中第一家尚未被他合同签约的"可签"供应商，逐家签订即可完成整单分签。</li>
+        <li><b>金额口径卡改双总价</b>：合同页顶部金额口径卡只显示<b>不含税总价</b>与<b>含税总价</b>两个金额（总价＝各明细执行单价×数量之和），不再显示单价——单价已下沉至需求明细行；支持选择按含税价签或按不含税价签，按不含税价签时含税总价作对应换算显示。</li>
         <li><b>物资档案默认有效合同标记</b>：合同表单关联需求后出现"物资档案默认有效合同"开关——
           <ul>
             <li>同一需求的多份合同只能有一份开启该标记；</li>
@@ -405,49 +410,142 @@
             <li>该标记决定物资档案、需求选料、清单导入的取价来源。</li>
           </ul>
         </li>
-        <li><b>逐明细取价</b>：合同清单明细逐条从需求明细行带出执行单价，不再依赖合同自身维护单价。</li>
-        <li><b>功能说明同步</b>：页面内置操作说明更新为双总价口径与默认合同规则，替换原有过时的明细勾选说明。</li>
+        <li><b>所属项目自动带出</b>：选择关联需求后自动从需求带出"所属项目"（可编辑）——该字段供合同台账归类与按项目金额预警使用。</li>
+        <li><b>功能说明同步</b>：页面内置操作说明更新为双总价口径、默认合同规则、按中标记录签约规则。</li>
       </ul>
     </div>
 
-    <!-- 4.5 招采需求申请管理 -->
+    <!-- 4.4 合同台账 -->
     <div class="card">
-      <div class="card-title"><span class="dot">五</span>招采需求申请管理页<span class="tag">取价链路贯通</span></div>
+      <div class="card-title"><span class="dot">四</span>合同台账页<span class="tag">所属项目归类 + 关联明细展示</span></div>
+      <p class="card-role"><b>页面定位：</b>全部招采类合同的登记台账，承载合同金额、支付进度、到期提醒与项目归集。</p>
       <ul class="feat">
-        <li><b>选料取价优先默认合同</b>：填报需求选物资时，取合同价优先取被标记为"物资档案默认有效合同"的那份合同；未被标记时兜底沿用原有的物资合同关联链路。</li>
-        <li><b>清单内物资自动锁价</b>：框架合同清单内场景下，命中默认合同的物资行自动带入合同单价并锁定不可修改；同一场景内允许合同物资行与非合同物资行混合填报。</li>
-        <li><b>清单导入同步接入</b>：从表格文件批量导入需求清单时，合同价判定同样优先走"默认有效合同"链路，保证手工选料与批量导入取价口径一致。</li>
+        <li><b>新增"所属项目"列</b>：台账列表新增所属项目列（取自合同表单自动带出的项目信息）；同一项目下多份按明细签约的合同可按项目归类——这是"一份需求多供应商签多份合同"场景下按项目整体把握合同金额的基础。</li>
+        <li><b>按项目归类做金额预警</b>：同一所属项目下的多份合同金额可汇总归集，金额类预警不再只看单份合同，而是结合项目维度综合提醒，避免多供应商分签后单合同视角的金额失真。</li>
+        <li><b>关联合同链路精确到明细</b>：每份合同通过"合同清单明细 → 需求明细行"的关联关系精确挂接；同一需求明细行可被多份合同全额关联（每家中标供应商全额签一份），为明细级聚合预警提供数据基础。</li>
+        <li><b>合同详情弹窗追加关联需求明细只读表</b>：详情弹窗内新增"关联需求明细"区块，展示需求编号、物资规格、明细预算、关联合同数、合同金额（取最大值）、预警状态徽章，直观呈现"这条明细被几份合同分签"。</li>
+        <li><b>金额与提醒口径基于累计值</b>：主合同与补充协议合并计算累计合同金额与累计终止日期——已支付金额占比提醒（已付款 ÷ 累计合同额达到阈值提醒、接近上限紧急提醒）、到期日提前提醒均以累计值为准，与按项目归类的金额预警共同构成完整的合同提醒体系。</li>
+        <li><b>列结构对齐线下台账文档</b>：补齐缺失列并重排列序，与合同管理纸质台账口径一致。</li>
       </ul>
     </div>
 
-    <!-- 4.6 物资档案 -->
+    <!-- 4.5 招采预警看板 -->
     <div class="card">
-      <div class="card-title"><span class="dot">六</span>物资档案页<span class="tag">默认合同展示</span></div>
+      <div class="card-title"><span class="dot">五</span>招采预警看板<span class="tag">需求明细聚合预警</span></div>
+      <p class="card-role"><b>页面定位：</b>招采合约全模块的预警中心，汇总各类预警并支持全局提醒设置。</p>
+      <ul class="feat">
+        <li><b>新增"需求明细聚合预警"区块</b>：以需求明细行为单位检查合同签约情况——一条需求明细被多份合同关联合，系统取<b>所有关联合同金额中的最大值</b>与该明细自身预算对比。</li>
+        <li><b>预警取最大值、不取合计</b>：因为多供应商分签场景下<b>每份合同都是按明细全额签订的</b>（明细预算五万元、两家供应商各签五万元属于正常分签），若把合同金额相加会误报超支；取最大值口径既能识别真正的超支，又不会把正常分签误判。</li>
+        <li><b>三档状态</b>：预算内（绿色）、接近预算（达到预算九成转黄色提醒）、超支（超过预算转红色紧急），预警条目按紧急程度排序展示。</li>
+        <li><b>与项目归类预警互补</b>：明细级预警负责"单条明细有没有被签超"，合同台账的所属项目归类负责"整个项目签了多少"，两个口径互补形成完整的金额监控体系。</li>
+        <li><b>演示数据覆盖</b>：配套演示数据完整呈现"一份需求按明细多供应商定标 → 按明细签订三份合同 → 同项目金额预警"的全链路效果。</li>
+      </ul>
+    </div>
+
+    <!-- 4.6 招采需求申请管理 -->
+    <div class="card">
+      <div class="card-title"><span class="dot">六</span>招采需求申请管理页<span class="tag">取价链路贯通</span></div>
+      <p class="card-role"><b>页面定位：</b>业务部门提报采购需求的入口，需求明细是全链路单价与预算的源头。</p>
+      <ul class="feat">
+        <li><b>选料取价优先默认合同</b>：填报需求选物资时，取合同价优先取被标记为"物资档案默认有效合同"的那份合同；未被标记时兜底沿用原有的物资合同关联链路——多合同场景下取价来源唯一。</li>
+        <li><b>清单内物资自动锁价</b>：框架合同清单内场景下，命中默认合同的物资行自动带入合同单价并锁定不可修改；同一场景内允许合同物资行与非合同物资行混合填报。</li>
+        <li><b>清单导入同步接入</b>：从电子表格文件批量导入需求清单时，合同价判定同样优先走"默认有效合同"链路，保证手工选料与批量导入取价口径一致。</li>
+      </ul>
+    </div>
+
+    <!-- 4.7 物资档案 -->
+    <div class="card">
+      <div class="card-title"><span class="dot">七</span>物资档案页<span class="tag">默认合同展示</span></div>
+      <p class="card-role"><b>页面定位：</b>物资基础档案管理，物资的合同价格信息供需求填报与采购决策参考。</p>
       <ul class="feat">
         <li><b>合同信息弹窗适配</b>：查看物资关联合同时，被标记为"默认有效合同"的合同台账显示在"有效合同"区域首位，状态标记为有效。</li>
         <li><b>默认徽章标识</b>：默认合同名称旁显示"默认"徽章，直观区分同一物资多份合同中的取价来源。</li>
-        <li><b>价格展示口径</b>：弹窗展示默认合同的含税单价、不含税单价与税率，取值来自合同台账的清单明细关联价。</li>
-        <li><b>有效期口径</b>：台账来源合同的有效期以合同台账为准展示，弹窗内不再重复判定。</li>
+        <li><b>价格展示口径</b>：弹窗展示默认合同的含税单价、不含税单价与税率，取值来自合同台账的清单明细关联价（即需求明细执行价口径）。</li>
+        <li><b>有效期口径</b>：台账来源合同的有效期以合同台账为准展示。</li>
         <li><b>功能说明同步</b>：物资档案的操作说明写入默认有效合同的优先取值逻辑。</li>
       </ul>
     </div>
 
-    <!-- 4.7 服务产品档案 -->
+    <!-- 4.8 服务产品档案 -->
     <div class="card">
-      <div class="card-title"><span class="dot">七</span>服务产品档案页<span class="tag">同构适配</span></div>
+      <div class="card-title"><span class="dot">八</span>服务产品档案页<span class="tag">同构适配</span></div>
+      <p class="card-role"><b>页面定位：</b>服务类产品基础档案，与物资档案并行的另一类采购标的档案。</p>
       <ul class="feat">
         <li><b>与物资档案同构改造</b>：服务类产品的合同信息展示、默认合同识别、价格与税率展示规则，与物资档案完全一致。</li>
         <li><b>取价来源唯一</b>：服务类产品多份合同场景下，同样以"默认有效合同"标记唯一确定取价来源。</li>
       </ul>
     </div>
+
+    <!-- 4.9 小程序报价模拟端 -->
+    <div class="card">
+      <div class="card-title"><span class="dot">九</span>小程序报价模拟端<span class="tag">说明衔接</span></div>
+      <p class="card-role"><b>页面定位：</b>供应商视角的报价填报端（模拟小程序），供应商登录后对目录内比价工单提交整张报价单。</p>
+      <ul class="feat">
+        <li><b>填报逻辑不变</b>：供应商仍按报价单逐条填报物资不含税单价与税率，提交整张报价单——该逻辑与整单中标口径天然兼容，无需改动。</li>
+        <li><b>采纳标记自然一致</b>：由于后台整单采纳时统一写入全部物资明细的采纳标记，报价单内每条物资行的"已采纳 / 已驳回"标记自动与整单结果一致。</li>
+        <li><b>新增功能说明入口</b>：页面增加"功能操作说明"按钮，说明内容覆盖报价填法与后台定标规则的衔接——整张报价单整体中选、含税总价最低者成交、一家报价单对应一个成交供应商。</li>
+      </ul>
+    </div>
+
+    <!-- 4.10 功能操作说明中心 -->
+    <div class="card">
+      <div class="card-title"><span class="dot">十</span>各页面功能操作说明（帮助弹层）<span class="tag">口径同步</span></div>
+      <p class="card-role"><b>页面定位：</b>内嵌在各功能页右上角的"功能操作说明"帮助弹层，随业务规则变更同步维护。</p>
+      <ul class="feat">
+        <li><b>招采执行说明</b>：写入需求级多家中标、单价归明细、税率分流的新定标规则。</li>
+        <li><b>合同签订说明</b>：写入双总价口径、一合同一供应商、按中标记录签约、默认有效合同、所属项目带出规则。</li>
+        <li><b>合同台账说明</b>：写入所属项目归类、累计金额口径、关联需求明细展示规则。</li>
+        <li><b>供应商报价说明</b>：整单中标口径全面改写，"部分采纳"相关说明删除。</li>
+        <li><b>物资 / 服务档案说明</b>：写入默认有效合同优先取值逻辑。</li>
+        <li><b>小程序报价端说明</b>：新增报价填法与定标规则衔接说明节点。</li>
+      </ul>
+    </div>
   </section>
 
-  <!-- ============ 五、关键业务规则汇总 ============ -->
+  <!-- ============ 五、适用采购方式与业务口径 ============ -->
   <section class="chapter" id="ch5">
-    <div class="ch-head"><span class="ch-num">第五章</span><h2 class="ch-title">关键业务规则汇总</h2></div>
+    <div class="ch-head"><span class="ch-num">第五章</span><h2 class="ch-title">适用采购方式与业务口径</h2></div>
     <div class="ch-line"></div>
 
-    <p class="body-text">本次改造确立的核心业务规则，按主题归类如下：</p>
+    <p class="body-text">多家中标模型不是只针对某一种采购方式的特例，而是<mark class="key">覆盖系统全部十一种采购方式的通用定标口径</mark>——任何采购方式的需求都可能定标给多家供应商，系统不预设单家或多家。</p>
+
+    <h3 class="sub-title">十一种采购方式清单</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>类别</th><th>采购方式</th><th>报价组织形式</th><th>多家中标的落地方式</th></tr>
+        </thead>
+        <tbody>
+          <tr><td rowspan="2"><b>框架协议采购（2 种）</b></td><td>框架协议采购-目录内比价</td><td><b>唯一线上报价方式</b>：供应商通过小程序提交整张报价单</td><td>整单采纳后回写工单；工单定标可登记多家中标供应商</td></tr>
+          <tr><td>框架协议采购-随机抽取</td><td>线下录入（单条记录模式）</td><td>定标结果线下登记，同样走需求级多家中标口径</td></tr>
+          <tr><td rowspan="2"><b>询比采购（2 种）</b></td><td>询比采购-公开</td><td>线下收集报价</td><td>采购专员在定标区勾选多家中标供应商</td></tr>
+          <tr><td>询比采购-邀请</td><td>线下收集报价</td><td>同上</td></tr>
+          <tr><td><b>竞价采购</b></td><td>竞价采购</td><td>多家供应商同时报价、价低者得</td><td>按最低合格报价定标；多家相同最低价时触发抽签确定</td></tr>
+          <tr><td rowspan="2"><b>谈判采购（2 种）</b></td><td>谈判采购-公开</td><td>线下谈判收集报价</td><td>定标区勾选多家中标供应商</td></tr>
+          <tr><td>谈判采购-邀请</td><td>线下谈判收集报价</td><td>同上</td></tr>
+          <tr><td><b>直接采购</b></td><td>直接采购</td><td>线下录入（最简流程）</td><td>同样支持登记多家（例如按明细块分给多家供应商）</td></tr>
+          <tr><td><b>电子商城采购</b></td><td>电子商城采购</td><td>线下录入</td><td>定标口径一致；该方式工单不进入后续招采合同签订流程</td></tr>
+          <tr><td rowspan="2"><b>招标类（2 种）</b></td><td>法定招标</td><td>线下录入（无专属表盘）</td><td>定标区登记多家中标供应商</td></tr>
+          <tr><td>自愿招标</td><td>线下录入（无专属表盘）</td><td>同上</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="sub-title">线上与线下的报价差异（不影响定标口径统一）</h3>
+    <ul class="feat">
+      <li><b>线上（仅目录内比价一种）</b>：供应商在系统内提交整张报价单 → 采购方在报价页整单裁决 → 整单回写工单明细形成执行单价 → 定标登记中标名单与税率。这是"报价 → 定标"全自动衔接的链路。</li>
+      <li><b>线下（其余十种）</b>：报价由采购专员线下收集 → 在招采执行工单中线下录入报价与评审信息 → 定标区直接勾选多家中标供应商、登记税率 → 清单明细统一填执行单价。定标模型与线上方式完全一致。</li>
+    </ul>
+
+    <div class="callout amber">
+      <b>与框架合同清单类型的正交关系</b>：采购方式（十一种）决定"怎么招"，框架合同清单类型（清单内 / 清单外 / 新增供应商目录）决定"价格与税率从哪来"——清单内由框架合同自动带出锁定，清单外与新增供应商目录由中标供应商名单登记税率、清单明细填单价。两个维度自由组合，多家中标口径在所有组合下一致生效。
+    </div>
+  </section>
+
+  <!-- ============ 六、关键业务规则汇总 ============ -->
+  <section class="chapter" id="ch6">
+    <div class="ch-head"><span class="ch-num">第六章</span><h2 class="ch-title">关键业务规则汇总</h2></div>
+    <div class="ch-line"></div>
 
     <div class="rule-grid">
       <div class="rule-card">
@@ -456,30 +554,54 @@
       </div>
       <div class="rule-card">
         <div class="r-head"><span class="r-badge b-info"></span>税率分流规则</div>
-        <p>框架合同清单内的需求：税率由框架合同带出并锁定；清单外与新增供应商目录的需求：税率在中标供应商名单上人工登记，明细行不设税率。</p>
+        <p>框架合同清单内的需求：供应商与税率由框架合同带出并锁定；清单外与新增供应商目录的需求：税率在中标供应商名单上登记，明细行不设税率。</p>
+      </div>
+      <div class="rule-card">
+        <div class="r-head"><span class="r-badge b-purple"></span>多家中标普适规则</div>
+        <p>十一种采购方式统一适用需求级多家中标模型，不预设单家或多家；框架清单内按合同自动带出多家，其余方式由定标区人工勾选多家。</p>
       </div>
       <div class="rule-card">
         <div class="r-head"><span class="r-badge b-success"></span>整单中标规则</div>
-        <p>报价按整张报价单整体采纳或整体驳回，含税总价最低的报价单整体中选（并列时人工指定）；一家报价单对应一个成交供应商，明细状态始终镜像整单结果。</p>
+        <p>线上报价按整张报价单整体采纳或整体驳回，含税总价最低的报价单整体中选（并列时人工指定）；一家报价单对应一个成交供应商，明细状态始终镜像整单结果。</p>
       </div>
       <div class="rule-card">
-        <div class="r-head"><span class="r-badge b-danger"></span>默认合同互斥规则</div>
+        <div class="r-head"><span class="r-badge b-danger"></span>一合同一供应商规则</div>
+        <p>一份招采合同只对应一个供应商；一份需求按多家中标供应商各签一份合同，签约时逐明细按定标结果勾选本次合同的承接组合。</p>
+      </div>
+      <div class="rule-card">
+        <div class="r-head"><span class="r-badge b-warning"></span>防重复签约规则</div>
+        <p>已被其他合同签约的"明细 × 供应商"组合锁死不可再选，并做防重复签约校验；已签约记录不可被二次签约，杜绝同一明细被重复买走。</p>
+      </div>
+      <div class="rule-card">
+        <div class="r-head"><span class="r-badge b-accent"></span>默认合同互斥规则</div>
         <p>同一需求的多份合同中，"物资档案默认有效合同"标记只能开启一份；开启新合同自动关闭旧标记，可随时更换，保证物资取价来源始终唯一。</p>
+      </div>
+      <div class="rule-card">
+        <div class="r-head"><span class="r-badge b-info"></span>明细聚合预警规则</div>
+        <p>同一需求明细被多份合同全额分签时，预警取关联合同金额的最大值对比明细预算（不取合计）；真正超支才报警，正常分签不误报。</p>
+      </div>
+      <div class="rule-card">
+        <div class="r-head"><span class="r-badge b-purple"></span>项目归类预警规则</div>
+        <p>合同表单、合同台账、预警看板统一带"所属项目"维度；同一项目下多份按明细签约的合同按项目归类汇总金额，按项目整体口径做金额提醒。</p>
+      </div>
+      <div class="rule-card">
+        <div class="r-head"><span class="r-badge b-success"></span>双总价展示规则</div>
+        <p>合同签订页金额口径只展示不含税总价与含税总价，按含税价签或不含税价签可选；单价不在合同页重复展示，避免与明细执行价混淆。</p>
       </div>
       <div class="rule-card">
         <div class="r-head"><span class="r-badge b-warning"></span>回写拦截规则</div>
         <p>只有整单采纳的报价才能回写招采工单，未采纳的报价回写会被拦截提示；回写时整张报价单的全部明细一次性写入，禁止半单回写。</p>
       </div>
       <div class="rule-card">
-        <div class="r-head"><span class="r-badge b-accent"></span>双总价展示规则</div>
-        <p>合同签订页金额口径只展示不含税总价与含税总价，按含税价签或不含税价签可选；单价不在合同页重复展示，避免与明细执行价混淆。</p>
+        <div class="r-head"><span class="r-badge b-danger"></span>累计金额提醒规则</div>
+        <p>合同台账的支付占比提醒与到期提醒均基于"主合同 + 补充协议"的累计值：已付款占累计合同额达到阈值即提醒、接近上限转紧急；到期按累计终止日期计算。</p>
       </div>
     </div>
   </section>
 
-  <!-- ============ 六、数据联动与业务链路 ============ -->
-  <section class="chapter" id="ch6">
-    <div class="ch-head"><span class="ch-num">第六章</span><h2 class="ch-title">数据联动与业务链路</h2></div>
+  <!-- ============ 七、数据联动与业务链路 ============ -->
+  <section class="chapter" id="ch7">
+    <div class="ch-head"><span class="ch-num">第七章</span><h2 class="ch-title">数据联动与业务链路</h2></div>
     <div class="ch-line"></div>
 
     <p class="body-text">改造后各单据之间的联动关系如下（以一份需求两家供应商中标为例）：</p>
@@ -500,13 +622,25 @@
             <td><b>定标 → 中标名单</b></td>
             <td>招采工单</td>
             <td>中标供应商名单（多份）</td>
-            <td>一个工单登记多家中标供应商，每家一份名单记录，登记税率口径</td>
+            <td>一个工单登记多家中标供应商，名单贯穿全部明细；登记税率口径</td>
           </tr>
           <tr>
             <td><b>定标 → 签约</b></td>
-            <td>中标供应商名单</td>
-            <td>签约合同（多份）</td>
-            <td>按每家中标供应商各签一份合同，合同逐明细带出执行单价，税率按名单口径带入</td>
+            <td>中标供应商名单 + 明细定标结果</td>
+            <td>签约合同（多份，一供应商一份）</td>
+            <td>逐明细勾选"明细 × 供应商"签约组合；已签约组合锁死、防重复校验；合同逐明细带出执行单价，税率按名单口径带入</td>
+          </tr>
+          <tr>
+            <td><b>签约 → 台账归集</b></td>
+            <td>签约合同（同需求多份）</td>
+            <td>合同台账（多条记录）</td>
+            <td>每份合同在台账各记一条，同属"所属项目"；同一项目下多份合同按项目归类汇总金额</td>
+          </tr>
+          <tr>
+            <td><b>合同 → 金额预警</b></td>
+            <td>合同台账（含所属项目、关联明细）</td>
+            <td>招采预警看板</td>
+            <td>明细级：关联合同金额取最大值对比明细预算；项目级：同项目合同金额归类汇总提醒</td>
           </tr>
           <tr>
             <td><b>合同 → 档案取价</b></td>
@@ -525,31 +659,32 @@
     </div>
 
     <div class="callout green">
-      <b>示例业务链路</b>：招采需求（展馆强电与展架地铺）→ 报价单两份（分别整单中选）→ 招采工单（清单明细带执行单价）→ 中标名单两份（电力公司、装演公司，各带税率口径）→ 签约合同两份（双总价口径，其中一份开启"默认有效合同"）→ 物资档案按默认合同取价。
+      <b>示例业务链路</b>：招采需求（展馆强电与展架地铺，所属项目＝某展会筹备）→ 报价整单中选 → 招采工单（清单明细带执行单价）→ 中标名单两份（电力公司、装演公司，各带税率口径）→ 签约合同两份（双总价口径、按明细签约互不重复，其中一份开启"默认有效合同"，两份均带所属项目）→ 合同台账两条记录按项目归类 → 金额预警按项目汇总、明细级预警按最大值口径判定 → 物资档案按默认合同取价。
     </div>
   </section>
 
-  <!-- ============ 七、不涉及范围 ============ -->
-  <section class="chapter" id="ch7">
-    <div class="ch-head"><span class="ch-num">第七章</span><h2 class="ch-title">不涉及范围</h2></div>
+  <!-- ============ 八、不涉及范围 ============ -->
+  <section class="chapter" id="ch8">
+    <div class="ch-head"><span class="ch-num">第八章</span><h2 class="ch-title">不涉及范围</h2></div>
     <div class="ch-line"></div>
 
     <p class="body-text">为防止口径外溢，以下内容明确不在本次改造范围内：</p>
     <ul class="feat">
       <li><b>小程序报价端填报与提交逻辑</b>：填报结构、提交方式保持原样，仅同步说明文字。</li>
-      <li><b>招采定标兜底逻辑</b>：未人工定标时按最低合格报价自动兜底的规则不变。</li>
+      <li><b>招采定标兜底逻辑</b>：未人工定标时按最低合格报价自动兜底的规则保持不变（本次仅适配新模型）。</li>
       <li><b>采购订单环节</b>：采购订单自身状态（如部分收货）与本次报价裁决状态无关，不做改动。</li>
       <li><b>需求侧清单带出链路结构</b>：框架合同清单内的明细带出与锁价机制保持原有结构，仅取价来源接入默认合同。</li>
-      <li><b>历史数据处理</b>：旧的"部分采纳"报价不做迁移，由状态显示规则自动归一为三种状态之一。</li>
+      <li><b>历史数据处理</b>：旧的"部分采纳"报价不做迁移，由状态显示规则自动归一为三种状态之一；历史多供应商明细记录按"锁定第一家"规则归一。</li>
+      <li><b>合同审批流与归档流程</b>：合同审批节点配置、合同归档流程不在本次改造范围。</li>
     </ul>
 
     <div class="callout info">
-      <b>兼容性说明</b>：改造遵循"源头口径统一、历史数据兼容"原则——新单据一律按整单中标与多供应商中标口径生成；历史单据在展示层自动归一，不影响查证与统计。
+      <b>兼容性说明</b>：改造遵循"源头口径统一、历史数据兼容"原则——新单据一律按多家中标、按家签约、整单报价口径生成；历史单据在展示层自动归一（部分采纳归一三态、多供应商明细锁定第一家），不影响查证与统计。
     </div>
   </section>
 
   <footer class="doc-footer">
-    <span>文档名称：支持一个招采执行多个中标供应商——系统改造功能说明</span>
+    <span>文档名称：支持一个招采执行多个中标供应商——系统改造需求描述文档</span>
     <span>编制日期：2026年11月30日 · 招采及合约管理模块</span>
   </footer>
 
