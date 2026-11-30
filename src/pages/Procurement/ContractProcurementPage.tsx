@@ -245,6 +245,16 @@ export default function ContractProcurementPage() {
       return;
     }
 
+    // 🆕 物资档案默认有效合同：同一需求的多份合同只能有一份开启（开启新的一份 → 自动关闭其他合同的默认标记，可随时更换）
+    if (form.isProductDefault && form.demandId) {
+      contractLedgers.forEach((c) => {
+        if (editing && c.id === editing.id) return;
+        if (c.demandId === form.demandId && c.isProductDefault) {
+          updateContractLedger(c.id, { isProductDefault: false });
+        }
+      });
+    }
+
     const finalForm: Partial<ContractLedger> = {
       ...form,
       contractNature: 'procurement', // 强制兜底
@@ -290,6 +300,7 @@ export default function ContractProcurementPage() {
         enablePaidAlert: finalForm.enablePaidAlert ?? true,
         enableEvalAlert: finalForm.enableEvalAlert ?? true,
         isOnsite: finalForm.isOnsite,
+        isProductDefault: finalForm.isProductDefault ?? false,
         detailLinks: finalForm.detailLinks ?? [],
       };
       addContractLedger(newLedger);
@@ -821,7 +832,7 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
                 </span>
               </div>
 
-              {/* 🆕 签约口径：自动取自招采执行定标（中标时填了税率=按含税价签；没填=按不含税价签），只读不可改 */}
+              {/* 🆕 签约口径：自动取自招采执行定标（中标时填了税率=按含税价签；没填=按不含税价签），只读不可改；单价在需求清单明细中，此处只显示双总价 */}
               {form.supplierId && selectedWinRow ? (
                 <div className="rounded-lg border border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50/40 px-4 py-3 mb-3">
                   <div className="text-sm font-semibold text-indigo-700 flex items-center gap-2">
@@ -834,7 +845,6 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
                           按含税价签（税率 {(selectedWinRow.taxRate * 100).toFixed(0)}%）
                         </span>
                         <span className="text-slate-600">该供应商中标时已填税率</span>
-                        <span className="text-slate-500">合同单价 = 清单明细执行价；不含税单价 = 明细执行价 / (1 + 税率)</span>
                       </>
                     ) : (
                       <>
@@ -842,12 +852,36 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
                           按不含税价签
                         </span>
                         <span className="text-slate-600">该供应商中标时未填税率</span>
-                        <span className="text-slate-500">合同单价 = 清单明细执行价（原值口径）</span>
                       </>
                     )}
                   </div>
+                  {/* 🆕 双总价：单价在需求单条明细中（每条明细一个执行价，供应商共用），合同页只显示总价 */}
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <div className="rounded-lg bg-white border border-indigo-100 px-3 py-2">
+                      <div className="text-xs text-slate-500 mb-0.5">含税总价</div>
+                      <div className="text-lg font-bold text-indigo-700">
+                        {selectedWinRow.taxRate != null
+                          ? `¥${(form.amount ?? 0).toLocaleString()}`
+                          : <span className="text-slate-300">—</span>}
+                      </div>
+                      {selectedWinRow.taxRate == null && (
+                        <div className="text-[10.5px] text-slate-400 mt-0.5">税率未定，按不含税价签</div>
+                      )}
+                    </div>
+                    <div className="rounded-lg bg-white border border-emerald-100 px-3 py-2">
+                      <div className="text-xs text-slate-500 mb-0.5">不含税总价</div>
+                      <div className="text-lg font-bold text-emerald-700">
+                        {selectedWinRow.taxRate != null
+                          ? `¥${(Math.round(((form.amount ?? 0) / (1 + selectedWinRow.taxRate)) * 100) / 100).toLocaleString()}`
+                          : `¥${(form.amount ?? 0).toLocaleString()}`}
+                      </div>
+                      {selectedWinRow.taxRate != null && (
+                        <div className="text-[10.5px] text-slate-400 mt-0.5">= 含税总价 / (1 + 税率)</div>
+                      )}
+                    </div>
+                  </div>
                   <div className="mt-2 text-xs text-slate-500">
-                    💰 合同金额（自动）= Σ 清单明细执行单价 × 数量（单价唯一来源 = 招采工单清单明细，所有中标供应商共用明细单价，供应商差异只在税率口径）；本需求每家中标供应商各签一份合同
+                    💰 总价（自动）= Σ 清单明细执行单价 × 数量（单价唯一来源 = 招采工单清单明细，所有中标供应商共用明细单价，供应商差异只在税率口径）；本需求每家中标供应商各签一份合同
                   </div>
                 </div>
               ) : form.supplierId ? (
@@ -857,6 +891,24 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
               ) : (
                 <div className="text-xs text-slate-400 mb-3">请先选择本合同供应商，签约口径将自动从招采执行定标带出</div>
               )}
+
+              {/* 🆕 物资档案默认有效合同：同一需求的多份合同（按中标供应商各签一份）只能有一份开启，可更换 */}
+              {form.demandId ? (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 mb-3 flex items-start gap-3">
+                  <button type="button"
+                    onClick={() => update({ isProductDefault: !form.isProductDefault })}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors mt-0.5 ${form.isProductDefault ? 'bg-amber-500' : 'bg-slate-300'}`}
+                    title={form.isProductDefault ? '点击关闭默认合同标记' : '设为物资档案默认有效合同'}>
+                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${form.isProductDefault ? 'translate-x-[19px]' : 'translate-x-[3px]'}`} />
+                  </button>
+                  <div className="text-[13px]">
+                    <span className="font-semibold text-amber-700">物资档案默认有效合同</span>
+                    <span className="text-slate-500 ml-1">
+                      同一需求的多份合同只能有一份开启；开启后物资档案/需求明细取合同单价时优先取这份合同。开启保存时自动关闭本需求其他合同的默认标记，可随时更换。
+                    </span>
+                  </div>
+                </div>
+              ) : null}
 
             </div>
           )}

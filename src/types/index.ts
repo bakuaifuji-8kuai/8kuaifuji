@@ -2259,6 +2259,8 @@ export interface ContractLedger {
   priceType?: 'incl_tax' | 'excl_tax';
   /** 🆕 合同税率（用于不含税价换算；默认 0.13） */
   taxRate?: number;
+  /** 🆕 物资档案默认有效合同：同一需求的多份合同（按中标供应商各签一份）只能有一份开启，可更换；物资档案/需求明细取合同价时优先取被标记的这份 */
+  isProductDefault?: boolean;
   mainContent?: string;          // 合同主要内容
   signingDate?: string;          // 合同签订日期（纯 YYYY-MM-DD，向后兼容）
   effectiveDate?: string;        // 合同约定生效日期（纯 YYYY-MM-DD，向后兼容；推荐用 effectDateTime）

@@ -172,3 +172,60 @@ export function formatYuan(amount: number): string {
   }
   return `¥${Math.round(amount).toLocaleString('zh-CN')}`;
 }
+
+// ---------------------------------------------------------------------------
+// 5) 物资档案默认有效合同（招采合同台账链路，2026-11-30 需求 #11）
+// ---------------------------------------------------------------------------
+
+/**
+ * 🆕 按物资编码查找「物资档案默认有效合同」
+ *
+ * 背景：招采执行新定标模型下，同一需求按多家中标供应商各签一份合同（合同台账多条），
+ * 物资档案/需求申请取合同单价时无法确定取哪份 —— 合同表单新增「物资档案默认有效合同」
+ * 标记（ContractLedger.isProductDefault），同一需求的多份合同只能有一份开启，可更换。
+ *
+ * 取价链路：物资编码 → 采购需求明细（productCode 匹配）→ 合同台账 detailLinks（逐明细关联）
+ *          → 默认有效合同（isProductDefault=true）优先，无标记时取第一条
+ *
+ * 返回 null = 该物资没有走台账合同的招采链路（调用方兜底旧 productContracts 链路）
+ */
+export interface LedgerContractPrice {
+  contractNo: string;
+  contractName: string;
+  supplierName?: string;
+  /** 签约口径单价（含税签=含税单价；不含税签=不含税单价） */
+  unitPrice: number;
+  /** 税率（小数）：含税签有值；不含税签 undefined（税率未定，按不含税价签） */
+  taxRate?: number;
+  /** 是否被标记为物资档案默认有效合同 */
+  isDefault: boolean;
+}
+
+export function findDefaultLedgerContractForProduct(
+  productCode: string,
+  ctx: { procurementDemands: ProcurementDemand[]; contractLedgers: ContractLedger[] },
+): LedgerContractPrice | null {
+  if (!productCode) return null;
+  for (const d of ctx.procurementDemands || []) {
+    const detail = (d.details || []).find((x) => x.productCode === productCode);
+    if (!detail) continue;
+    const linked = (ctx.contractLedgers || []).filter((c) =>
+      (c.detailLinks || []).some((l) => l.detailId === detail.id)
+    );
+    if (linked.length === 0) return null;
+    // 默认有效合同优先，其余保持原顺序兜底
+    const sorted = [...linked].sort((a, b) => (b.isProductDefault ? 1 : 0) - (a.isProductDefault ? 1 : 0));
+    const c = sorted[0];
+    const link = (c.detailLinks || []).find((l) => l.detailId === detail.id);
+    if (!link) continue;
+    return {
+      contractNo: c.contractNo || '',
+      contractName: c.contractName || '',
+      supplierName: c.counterpartyName,
+      unitPrice: link.unitPrice ?? 0,
+      taxRate: c.priceType === 'incl_tax' ? c.taxRate : undefined,
+      isDefault: !!c.isProductDefault,
+    };
+  }
+  return null;
+}
