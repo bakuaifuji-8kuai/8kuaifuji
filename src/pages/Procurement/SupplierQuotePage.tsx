@@ -306,8 +306,8 @@ export default function SupplierQuotePage() {
               <TextButton type="danger" onClick={() => handleReject(row)}>驳回</TextButton>
             </>
           )}
-          {/* 🆕 部分采纳/已采纳均可回写（回写只含已采纳明细）；部分采纳请到「按物资视图」继续裁决剩余物资 */}
-          {(row.status === 'accepted' || row.status === 'partial') && (
+          {/* 🆕 整单中标（2026-11-30）：只有整单采纳的报价可回写（整单回写全部明细） */}
+          {row.status === 'accepted' && (
             <TextButton type="primary" onClick={() => handleSyncToBidding(row)}>回写工单</TextButton>
           )}
         </div>
@@ -328,29 +328,16 @@ export default function SupplierQuotePage() {
     setMaterialDetailRow(row);
   };
 
-  // ===== 🆕 明细级采纳：报价采纳按「单条物资」粒度 =====
-  // 整单状态由明细推导：全采=accepted / 全驳=rejected / 混合=partial(部分采纳) / 未裁决=submitted
+  // ===== 整单中标口径（2026-11-30）：报价按「整张报价单」整体采纳/驳回，不再按单条物资裁决 =====
+  // 整单状态由明细镜像推导：全采=accepted / 全驳=rejected / 其余=submitted（partial 部分采纳已废弃，旧数据自动归一到三态）
   const deriveQuoteStatus = (details: SupplierQuoteDetail[]): SupplierQuote['status'] => {
     const st = details.map((d) => d.adoptionStatus ?? 'pending');
-    if (st.every((s) => s === 'accepted')) return 'accepted';
-    if (st.every((s) => s === 'rejected')) return 'rejected';
-    if (st.some((s) => s !== 'pending')) return 'partial';
+    if (st.length > 0 && st.every((s) => s === 'accepted')) return 'accepted';
+    if (st.length > 0 && st.every((s) => s === 'rejected')) return 'rejected';
     return 'submitted';
   };
 
-  // 只改指定报价单的某一条物资明细，整单 status 自动重算（不碰其他物资行）
-  const setDetailAdoption = (quoteId: string, productCode: string, status: 'accepted' | 'rejected', remark?: string) => {
-    const q = supplierQuotes.find((x) => x.id === quoteId);
-    if (!q) return;
-    const details = q.details.map((d) =>
-      d.productCode === productCode
-        ? { ...d, adoptionStatus: status as 'accepted' | 'rejected', adoptedAt: new Date().toISOString().replace('T', ' ').slice(0, 19) }
-        : d
-    );
-    updateSupplierQuote?.(quoteId, { details, status: deriveQuoteStatus(details), ...(remark ? { remark: (q.remark ? q.remark + '\n' : '') + remark } : {}) });
-  };
-
-  // 整单级：全部明细统一设置（报价单视图的整单采纳/驳回 = 明细全采/全驳）
+  // 整单级裁决（唯一口径）：全部明细统一写入采纳状态（明细行状态为整单结果的镜像，供小程序端逐物资展示）
   const setWholeQuoteAdoption = (quoteId: string, status: 'accepted' | 'rejected', remark?: string) => {
     const q = supplierQuotes.find((x) => x.id === quoteId);
     if (!q) return;
@@ -359,66 +346,11 @@ export default function SupplierQuotePage() {
     updateSupplierQuote?.(quoteId, { details, status, ...(remark ? { remark: (q.remark ? q.remark + '\n' : '') + remark } : {}) });
   };
 
-  // 该工单+该物资：adoptionStatus 仍为 pending 的报价单（可参与本物资的采纳/驳回裁决）
-  const pendingProductQuotes = (biddingId: string, productCode: string) =>
-    supplierQuotes.filter(
-      (q) => q.biddingId === biddingId &&
-        q.details.some((d) => d.productCode === productCode && (d.adoptionStatus ?? 'pending') === 'pending')
-    );
-
-  // 采纳（按物资视图）：该物资最低价那家的该明细 accepted，同物资其他家 rejected——不碰这张单里其他物资
-  const handleMaterialAccept = (row: MaterialQuoteRow) => {
-    const productQuotes = pendingProductQuotes(row.biddingId, row.productCode);
-    if (productQuotes.length === 0) {
-      alert('该物资没有待裁决（评审中）的报价！');
-      return;
-    }
-
-    // 在每份报价中找出该物资的单价
-    const getUnitPrice = (quote: SupplierQuote) => {
-      const detail = quote.details.find((d) => d.productCode === row.productCode);
-      return detail?.unitPrice ?? Infinity;
-    };
-
-    const prices = productQuotes.map((q) => ({ quote: q, price: getUnitPrice(q) }));
-    const minPrice = Math.min(...prices.map((p) => p.price));
-    const lowest = prices.filter((p) => p.price === minPrice);
-
-    if (lowest.length >= 2) {
-      // 最低价相同，弹出手动选择窗口（物资级场景）
-      setSelectModal({
-        biddingId: row.biddingId,
-        biddingNo: row.biddingNo,
-        candidates: lowest.map((p) => p.quote),
-        selectedId: null,
-        scene: 'material',
-        productCode: row.productCode,
-      });
-    } else {
-      // 只有一个最低价：明细级采纳（中选家该物资 accepted，同物资其余家 rejected）
-      const winner = lowest[0].quote;
-      productQuotes.forEach((q) =>
-        setDetailAdoption(q.id, row.productCode, q.id === winner.id ? 'accepted' : 'rejected')
-      );
-    }
-  };
-
-  // 驳回：该工单+该物资，只驳回该物资仍为评审中的明细行（不连坐其他物资）
-  const handleMaterialReject = (row: MaterialQuoteRow) => {
-    if (!confirm(`确认驳回工单 ${row.biddingNo} 下「${row.productName}」的所有评审中报价？`)) return;
-    const productQuotes = pendingProductQuotes(row.biddingId, row.productCode);
-    productQuotes.forEach((q) => setDetailAdoption(q.id, row.productCode, 'rejected'));
-    alert(`已驳回 ${productQuotes.length} 条该物资报价（仅影响此物资，不涉及报价单内其他物资）`);
-  };
-
-  // 回写工单（物资视图入口）：找该工单下存在已采纳明细的报价单
+  // 回写工单（物资视图入口）：找该工单下已整单采纳的报价单
   const handleMaterialSync = (row: MaterialQuoteRow) => {
-    const acceptedQuote = supplierQuotes.find(
-      (q) => q.biddingId === row.biddingId &&
-        (q.status === 'accepted' || q.details.some((d) => d.adoptionStatus === 'accepted'))
-    );
+    const acceptedQuote = supplierQuotes.find((q) => q.biddingId === row.biddingId && q.status === 'accepted');
     if (!acceptedQuote) {
-      alert('没有已采纳的物资报价！');
+      alert('该工单还没有整单采纳的报价，请先到「按报价单视图」采纳！');
       return;
     }
     handleSyncToBidding(acceptedQuote);
@@ -450,7 +382,7 @@ export default function SupplierQuotePage() {
         scene: 'quote',
       });
     } else {
-      // 只有一个最低价，直接采纳（明细级：中选家全采，其余家全驳）
+      // 只有一个最低价，整单裁决：中选家整单采纳，其余家整单驳回
       const winner = lowestQuotes[0];
       biddingQuotes.forEach((q) =>
         setWholeQuoteAdoption(q.id, q.id === winner.id ? 'accepted' : 'rejected')
@@ -463,7 +395,7 @@ export default function SupplierQuotePage() {
     setWholeQuoteAdoption(quote.id, 'rejected');
   };
 
-  // 并列最低价人工指定确认：按 scene 分流——物资级只裁该物资明细，整单级裁全部明细
+  // 并列最低价人工指定确认（整单场景）：选中的整单 accepted，其余评审中报价整单 rejected
   const handleConfirmSelect = () => {
     if (!selectModal || !selectModal.selectedId) {
       alert('请先选择一家供应商！');
@@ -472,25 +404,17 @@ export default function SupplierQuotePage() {
     const selected = selectModal.candidates.find(q => q.id === selectModal.selectedId);
     if (!selected) return;
 
-    if (selectModal.scene === 'material' && selectModal.productCode) {
-      // 物资级：选中的该物资明细 accepted，该工单该物资其余评审中报价 rejected
-      const code = selectModal.productCode;
-      pendingProductQuotes(selectModal.biddingId, code).forEach((q) => {
-        setDetailAdoption(q.id, code, q.id === selected.id ? 'accepted' : 'rejected');
+    // 整单级：选中的全部明细 accepted，其余评审中报价整单 rejected
+    supplierQuotes
+      .filter((q) => q.biddingId === selectModal.biddingId && q.status === 'submitted')
+      .forEach((q) => {
+        setWholeQuoteAdoption(q.id, q.id === selected.id ? 'accepted' : 'rejected',
+          q.id === selected.id ? '最低价人工选择确认' : `最低价相同未中标（报价${q.totalAmount.toLocaleString()}）`);
       });
-    } else {
-      // 整单级：选中的全部明细 accepted，其余评审中报价全部明细 rejected
-      supplierQuotes
-        .filter((q) => q.biddingId === selectModal.biddingId && q.status === 'submitted')
-        .forEach((q) => {
-          setWholeQuoteAdoption(q.id, q.id === selected.id ? 'accepted' : 'rejected',
-            q.id === selected.id ? '最低价人工选择确认' : `最低价相同未选中（报价${q.totalAmount.toLocaleString()}）`);
-        });
-    }
     setSelectModal(null);
   };
 
-  // 将报价回写到采购工单（BiddingQuote 列表）——🆕 只回写「已采纳」的物资明细（部分采纳时不含被驳回/评审中的行）
+  // 将报价回写到采购工单（BiddingQuote 列表）——🆕 整单中标口径：已整单采纳的报价单回写全部明细
   const handleSyncToBidding = (quote: SupplierQuote) => {
     const bidding = biddings.find((b) => b.id === quote.biddingId);
     if (!bidding) {
@@ -501,13 +425,15 @@ export default function SupplierQuotePage() {
       alert('该采购工单没有物资明细，无法回写！');
       return;
     }
+    if (quote.status !== 'accepted') {
+      alert('只有「整单采纳」的报价才能回写工单（2026-11-30 起报价按整张报价单整体中标，不再按物资维度采纳）！');
+      return;
+    }
 
-    // 🆕 明细级口径：只取已采纳明细（旧数据整单 accepted 视为全部明细已采纳）
-    const adoptedDetails = quote.details.filter(
-      (d) => (d.adoptionStatus ?? (quote.status === 'accepted' ? 'accepted' : 'pending')) === 'accepted'
-    );
+    // 🆕 整单口径：整单采纳的报价单回写全部明细
+    const adoptedDetails = quote.details;
     if (adoptedDetails.length === 0) {
-      alert('该报价单没有已采纳的物资明细，无法回写！\n（部分采纳的报价单只有被采纳的物资会回写）');
+      alert('该报价单没有物资明细，无法回写！');
       return;
     }
 
@@ -563,7 +489,7 @@ export default function SupplierQuotePage() {
       quotes: [...existing, biddingQuote],
       status: (bidding.status === 'draft' || bidding.status === 'published') ? 'bidding' : bidding.status,
     });
-    alert(`报价已成功回写到工单「${bidding.biddingNo}」！\n本次回写 ${details.length} 条已采纳物资明细，合计 ¥${total.toLocaleString()}`);
+    alert(`报价已成功回写到工单「${bidding.biddingNo}」！\n整单回写 ${details.length} 条物资明细，合计 ¥${total.toLocaleString()}`);
   };
 
   // ======== 新增报价单相关逻辑 ========
@@ -763,7 +689,6 @@ export default function SupplierQuotePage() {
             { value: '', label: '全部' },
             { value: 'submitted', label: '已提交' },
             { value: 'accepted', label: '已采纳' },
-            { value: 'partial', label: '部分采纳' },
             { value: 'rejected', label: '已驳回' },
           ]}
         />
@@ -851,13 +776,7 @@ export default function SupplierQuotePage() {
                       <td className="px-3 py-2 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1 flex-wrap">
                           <TextButton type="primary" onClick={() => handleMaterialViewDetail(row)}>查看详情</TextButton>
-                          {/* 🆕 明细级：该物资仍有评审中(pending)明细才可采纳/驳回 */}
-                          {row.quotes.some((q) => q.adoption === 'pending') && (
-                            <>
-                              <TextButton onClick={() => handleMaterialAccept(row)}>采纳</TextButton>
-                              <TextButton type="danger" onClick={() => handleMaterialReject(row)}>驳回</TextButton>
-                            </>
-                          )}
+                          {/* 🆕 整单中标（2026-11-30）：本视图只做查看与回写入口，采纳/驳回统一到「按报价单视图」整单操作 */}
                           {row.quotes.some((q) => q.adoption === 'accepted') && (
                             <TextButton onClick={() => handleMaterialSync(row)}>回写工单</TextButton>
                           )}
@@ -1650,17 +1569,12 @@ export default function SupplierQuotePage() {
               </table>
             </div>
 
-            {/* 操作按钮 */}
-            <div className="flex gap-2">
-              {materialDetailRow.quotes.some((q) => q.adoption === 'pending') && (
-                <>
-                  <PrimaryButton onClick={() => { setMaterialDetailRow(null); handleMaterialAccept(materialDetailRow); }}>采纳最低价</PrimaryButton>
-                  <DefaultButton onClick={() => { setMaterialDetailRow(null); handleMaterialReject(materialDetailRow); }}>驳回全部</DefaultButton>
-                </>
-              )}
+            {/* 操作按钮（🆕 整单中标：采纳/驳回统一到「按报价单视图」整单操作，本弹窗只做查看与回写入口） */}
+            <div className="flex gap-2 items-center flex-wrap">
               {materialDetailRow.quotes.some((q) => q.adoption === 'accepted') && (
                 <PrimaryButton onClick={() => { setMaterialDetailRow(null); handleMaterialSync(materialDetailRow); }}>回写工单</PrimaryButton>
               )}
+              <span className="text-xs text-slate-400">💡 报价按整张报价单整体中标（2026-11-30）：采纳/驳回请到「按报价单视图」操作，不再按物资维度采纳</span>
             </div>
           </div>
         )}

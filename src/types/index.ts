@@ -1743,7 +1743,8 @@ export interface SupplierQuoteDetail {
   taxAmount?: number; // 税额 = 含税金额 / (1 + 税率) × 税率
   deliveryDate?: string; // 交货日期
   remark?: string;
-  adoptionStatus?: 'pending' | 'accepted' | 'rejected'; // 🆕 明细级采纳状态：报价采纳按单条物资粒度（pending=评审中，默认值）
+  /** 采纳状态镜像（2026-11-30 起报价按整张报价单整体中标）：整单采纳/驳回时统一写入全部明细，不再按单条物资独立裁决 */
+  adoptionStatus?: 'pending' | 'accepted' | 'rejected';
   adoptedAt?: string; // 🆕 采纳/驳回时间留痕
 }
 
@@ -1763,8 +1764,8 @@ export interface SupplierQuote {
   taxAmount?: number; // 税额合计
   quoteDate: string; // 报价日期
   submittedAt: string; // 提交时间
-  // 报价状态：submitted=已提交（供应商动作）；accepted/rejected/partial 为采购方裁决结果，由明细 adoptionStatus 自动推导，不再手工设置
-  // partial = 部分采纳（同一张报价单里部分物资被采纳、部分被驳回——采纳粒度是单条物资）
+  // 报价状态（2026-11-30 起按整张报价单整体中标）：submitted=已提交（供应商动作）；accepted/rejected 为采购方整单裁决结果，由明细 adoptionStatus 推导
+  // ⚠️ partial（部分采纳）已废弃：2026-11-30 起不再按物资明细维度裁决，旧数据 partial 由状态推导自动归一到三态
   status: 'submitted' | 'accepted' | 'rejected' | 'partial';
   details: SupplierQuoteDetail[]; // 物料明细
   attachments?: Attachment[]; // 附件（可上传扫描件等）

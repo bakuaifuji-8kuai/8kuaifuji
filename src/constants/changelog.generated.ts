@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-11-28 15:07 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-11-30 14:52 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-11-28",
     "entries": [
+      {
+        "type": "fix",
+        "scope": "综合",
+        "title": "付款申请金额/比例双向联动 + 去双层滚动修复弹窗闪动 + 去重复空选项",
+        "commit": "59f57e3"
+      },
       {
         "type": "fix",
         "scope": "综合",
@@ -928,12 +934,12 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-11-28 15:07';
+export const AUTO_GENERATED_AT = '2026-11-30 14:52';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
   "stale": false,
   "count": 0,
   "commits": [],
-  "helpDate": "2026-11-28"
+  "helpDate": "2026-11-30"
 };

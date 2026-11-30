@@ -6275,12 +6275,12 @@ export function build1125Demo() {
   };
 }
 
-// ===== 🆕 1126 测试数据生成器：报价「明细级采纳」三端联动演示 =====
+// ===== 🆕 1126 测试数据生成器：报价「整单中标」三端联动演示（2026-11-30 起报价按整张报价单整体采纳，不再按物资明细维度裁决） =====
 // 完整链路（一切数据皆有源）：
 //   需求(DEM-1126xx, 立项确认通过) → 目录内比价工单(BID-1126xx, 招标中, 报价窗口已截止) → 供应商报价单(SQ-1126xx)
-//   工单A(BP-20261126001)：3 条物资——W1电缆已采纳湘展(398最低)、W2照明模块已采纳声光(2980最低)、W3 LED三家仍评审中
-//     → 三张报价单整单状态=partial(部分采纳)：同一工单不同物资采不同供应商
-//   工单B(BP-20261126002)：2 条物资全部未裁决(整单submitted)，供手动演示 采纳→回写工单→招采执行联动
+//   工单A(BP-20261126001)：湘展整单采纳(accepted，全部明细 accepted) / 声光整单驳回(rejected，全部明细 rejected) / 视联已提交未裁决(submitted)
+//     → 演示整单裁决后的三态展示与「回写工单」入口
+//   工单B(BP-20261126002)：两家全部未裁决(整单submitted)，供手动演示 整单采纳→回写工单→招采执行联动
 //   供应商复用 1125 档案：湘展SUP-112501 / 声光SUP-112502 / 视联SUP-112503（小程序端切换身份即可看到对应报价单）
 export function build1126Demo() {
   const TAX = 0.13;
@@ -6312,9 +6312,9 @@ export function build1126Demo() {
     demandType: 'service_non_engineering', businessCategory: 'non_engineering', subType: 'goods',
     procurementType: 'within_framework', procurementMode: 'application_form',
     applicant: '测试用户', applicantDept: '工程部', applyDate: '2026-11-24',
-    projectName: '1126报价明细级采纳演示—展馆强电与LED', estimatedAmount: 100000,
+    projectName: '1126整单中标演示—展馆强电与LED', estimatedAmount: 100000,
     requiredDeliveryDate: '2026-12-25',
-    reason: '1126 演示：报价按单条物资采纳，同一工单不同物资可采不同供应商（部分采纳 partial）',
+    reason: '1126 演示：报价按整张报价单整体中标（湘展已整单采纳、声光已整单驳回、视联待裁决）',
     status: 'confirm_approved', createTime: '2026-11-24',
     approveTime: '2026-11-24 10:00:00', approver: '采购主管-李',
     needContract: 'yes', confirmApprover: '副总经理-陈', confirmApproveTime: '2026-11-24 15:00:00',
@@ -6328,8 +6328,8 @@ export function build1126Demo() {
 
   const biddingA = {
     id: 'BID-1126001', biddingNo: 'BP-20261126001',
-    biddingName: '1126报价明细级采纳演示—展馆强电与LED',
-    projectName: '1126报价明细级采纳演示—展馆强电与LED',
+    biddingName: '1126整单中标演示—展馆强电与LED',
+    projectName: '1126整单中标演示—展馆强电与LED',
     procurementMethod: 'framework_catalog',
     demandId: 'DEM-1126001', demandNo: 'DMP-20261126-001',
     approvalStatus: 'approved', status: 'bidding',
@@ -6349,10 +6349,10 @@ export function build1126Demo() {
   const demandB = {
     ...demandA,
     id: 'DEM-1126002', demandNo: 'DMP-20261126-002',
-    projectName: '1126报价明细级采纳演示—展架与地铺设装', estimatedAmount: 70000,
+    projectName: '1126整单中标演示—展架与地铺设装', estimatedAmount: 70000,
     applyDate: '2026-11-25', createTime: '2026-11-25',
     approveTime: '2026-11-25 10:00:00', confirmApproveTime: '2026-11-25 15:00:00',
-    reason: '1126 演示：全部物资评审中，可手动操作「按物资采纳→回写工单」全流程',
+    reason: '1126 演示：全部报价待裁决，可手动操作「整单采纳→回写工单」全流程',
     relatedOrderId: 'BID-1126002',
     details: [
       { id: 'DD-1126002-1', demandId: 'DEM-1126002', productCode: 'QD2001', productName: '铝型材展架 3m', unit: '根', quantity: 120, unitPriceExcludingTax: toEx(260), unitPriceIncludingTax: 260, taxRate: TAX, amountExcludingTax: Math.round(toEx(260) * 120), amountIncludingTax: 31200 },
@@ -6365,8 +6365,8 @@ export function build1126Demo() {
   const biddingB = {
     ...biddingA,
     id: 'BID-1126002', biddingNo: 'BP-20261126002',
-    biddingName: '1126报价明细级采纳演示—展架与地铺设装',
-    projectName: '1126报价明细级采纳演示—展架与地铺设装',
+    biddingName: '1126整单中标演示—展架与地铺设装',
+    projectName: '1126整单中标演示—展架与地铺设装',
     demandId: 'DEM-1126002', demandNo: 'DMP-20261126-002',
     createTime: '2026-11-25',
     startTime: '2026-11-25T09:00:00', endTime: '2026-11-26T12:00:00',
@@ -6380,11 +6380,11 @@ export function build1126Demo() {
   };
   biddingB.items = biddingB.items.map((it: any) => ({ ...it }));
 
-  // ===== 报价单工厂 =====
+  // ===== 报价单工厂（🆕 整单中标：status 为整张报价单的裁决结果，明细 adoptionStatus 为整单结果的镜像） =====
   const mkQuote = (
     seq: string, bidding: typeof biddingA, sup: typeof supA,
     rows: Array<{ code: string; name: string; unit: string; qty: number; price: number; adoption?: 'accepted' | 'rejected' }>,
-    status: 'submitted' | 'partial'
+    status: 'submitted' | 'accepted' | 'rejected'
   ) => {
     const details = rows.map((r) => mkDetail(r.code, r.name, r.unit, r.qty, r.price, r.adoption));
     const totalAmount = Math.round(details.reduce((s, d) => s + d.amount, 0) * 100) / 100;
@@ -6402,23 +6402,23 @@ export function build1126Demo() {
   };
 
   const quotes = [
-    // 工单 A：W1 电缆 湘展 398 最低(采纳)、W2 模块 声光 2980 最低(采纳)、W3 LED 视联 13600 最低(仍评审中)
+    // 工单 A：湘展整单采纳（含税总价最低 17.024万）、声光整单驳回、视联已提交未裁决
     mkQuote('1126001A', biddingA, supA, [
       { code: 'QD2004', name: '强电电缆 YJV-4×35', unit: '米', qty: 500, price: 398, adoption: 'accepted' },
-      { code: 'QD2011', name: '智能照明控制模块', unit: '套', qty: 20, price: 3150, adoption: 'rejected' },
-      { code: 'PRD005', name: 'LED 显示屏 P2.5', unit: '块', qty: 8, price: 14200 },
-    ], 'partial'),
+      { code: 'QD2011', name: '智能照明控制模块', unit: '套', qty: 20, price: 3150, adoption: 'accepted' },
+      { code: 'PRD005', name: 'LED 显示屏 P2.5', unit: '块', qty: 8, price: 14200, adoption: 'accepted' },
+    ], 'accepted'),
     mkQuote('1126001B', biddingA, supB, [
       { code: 'QD2004', name: '强电电缆 YJV-4×35', unit: '米', qty: 500, price: 412, adoption: 'rejected' },
-      { code: 'QD2011', name: '智能照明控制模块', unit: '套', qty: 20, price: 2980, adoption: 'accepted' },
-      { code: 'PRD005', name: 'LED 显示屏 P2.5', unit: '块', qty: 8, price: 14500 },
-    ], 'partial'),
+      { code: 'QD2011', name: '智能照明控制模块', unit: '套', qty: 20, price: 2980, adoption: 'rejected' },
+      { code: 'PRD005', name: 'LED 显示屏 P2.5', unit: '块', qty: 8, price: 14500, adoption: 'rejected' },
+    ], 'rejected'),
     mkQuote('1126001C', biddingA, supC, [
-      { code: 'QD2004', name: '强电电缆 YJV-4×35', unit: '米', qty: 500, price: 405, adoption: 'rejected' },
-      { code: 'QD2011', name: '智能照明控制模块', unit: '套', qty: 20, price: 3080, adoption: 'rejected' },
+      { code: 'QD2004', name: '强电电缆 YJV-4×35', unit: '米', qty: 500, price: 405 },
+      { code: 'QD2011', name: '智能照明控制模块', unit: '套', qty: 20, price: 3080 },
       { code: 'PRD005', name: 'LED 显示屏 P2.5', unit: '块', qty: 8, price: 13600 },
-    ], 'partial'),
-    // 工单 B：全部评审中（submitted）→ 用户手动演示按物资采纳
+    ], 'submitted'),
+    // 工单 B：全部待裁决（submitted）→ 用户手动演示「整单采纳→回写工单」
     mkQuote('1126002A', biddingB, supA, [
       { code: 'QD2001', name: '铝型材展架 3m', unit: '根', qty: 120, price: 238 },
       { code: 'PRD003', name: '防火地毯 B1 级', unit: '平方米', qty: 800, price: 59 },

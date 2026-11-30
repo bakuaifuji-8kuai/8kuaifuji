@@ -588,3 +588,148 @@
 - 已完成：需求拆解 5 项全部落地（清单内带出锁定/清单外明细无税率/中标列表去单价/金额口径/功能说明）；tsc 0 错误；build 成功；mock 数据链路闭环（需求明细 contractNo→框架合同反查→中标名单→合同逐明细取价）
 - 业务链路标注：需求(DEM-1125xx) → [清单内: 框架合同(HT-FW-20261125xx)] → 工单(BID-1125xx) → 中标名单(供应商+税率口径，无单价) → 签约合同(HT-20261125xx-N，逐明细取价)
 - 有遗漏：无
+
+---
+
+需求 #11：合同页适配新定标模型——口径卡双总价 + 物资档案默认有效合同
+提出日期：2026-11-30
+状态：已完成
+
+需求原文：
+> 1、因为招采执行的变动，新增合同时，需同步调整。需要按所选需求，所中标供应商以及税率的情况。需要支持一个需求，可以按中标供应商签合同。然后签合同选择是否按税率。这里只要显示不含税总价与含税总价。单价是放在需求单条明细中的，无法按当前的显示方式进行显示。2、因为同一需求，存在多份合同的情况，那会影响确定物资档案到底取哪份合同。所以要在新增合同页面，增加一份物资档案默认有效合同的关联功能。同一需求的多份合同只能有一份开启。其他的不能开启。但是可以更换。3、将逻辑写到功能操作说明页面中。给我方案，待我确认。
+
+规范化描述：
+- 功能背景：招采执行定标模型已改为"单价唯一来源=清单明细、供应商差异只在税率口径"，一份需求按多家中标供应商各签一份合同。合同签订页口径卡仍显示单价口径（截图红框：不含税单价 ¥245.00），但单价实际存放在需求明细行，合同页无法按单价展示；同一需求多份合同导致物资档案取合同价时无法确定取哪份
+- 核心诉求：①合同签订页口径卡只显示不含税总价与含税总价（不显示单价）；②新增合同页增加「物资档案默认有效合同」标记，同一需求多份合同只能一份开启、可更换；③物资档案/需求申请取合同价优先取被标记合同；④逻辑写入功能操作说明
+- 约束条件：不改招采执行定标逻辑（需求 #10 已完成）；不改需求侧清单内明细按 contractNo 带出链路；不引入后端
+
+需求拆解：
+1. [口径卡双总价显示] — 优化 — P0 — 验收：口径卡显示含税总价/不含税总价两个金额（总价=Σ明细执行单价×数量），不出现单价数字；按不含税价签时含税总价显示 —
+2. [物资档案默认有效合同标记] — 功能新增 — P0 — 验收：合同表单关联需求后显示开关；同一 demandId 多份合同互斥（开启新自动关闭旧）；编辑可更换
+3. [取合同价链路优先默认合同] — 功能修改 — P0 — 验收：需求申请选物资、Excel 导入、物资档案、服务档案 4 处取价优先取 isProductDefault 合同，无标记兜底旧 productContracts 链路
+4. [功能操作说明更新] — 文档同步 — P1 — 验收：招采类合同页 help 写入双总价与默认合同规则（替换过时的明细勾选说明）
+
+方案对比与选型
+现状快照：已有——一需求多份合同（一合同一供应商）、签约口径自动带出（taxRate：填了=含税签/没填=不含税签）、合同 detailLinks 逐明细存 unitPrice/unitPriceExcludingTax、物资取价走 productContracts 静态关联（4 处取第一条）；不具备——口径卡总价显示、合同默认标记、台账与物资取价链路的打通
+方案对比：
+- 方案 A：合同实体加 isProductDefault 互斥标记 + 取价链路优先取标记合同。优点：改动小、数据轻、复用合同台账，互斥一处收口。缺点：取价处需扫描同需求合同（数据量小无影响）
+- 方案 B：独立"物资↔默认合同"映射表（新 store 表）。优点：解耦。缺点：新表新同步逻辑，项目无先例，过度设计
+推荐方案：方案 A，理由：与项目现有模式一致、改动面最小、语义直接
+最终选定：方案 A（用户 2026-11-30 确认；同时确认：签约口径保持自动带出不可改、不含税签时含税总价显示 —）
+
+改动范围：src/types/index.ts、src/pages/Procurement/ContractProcurementPage.tsx、src/pages/Procurement/ProcurementDemandPage.tsx、src/pages/Basic/Product.tsx、src/pages/Basic/ServiceProduct.tsx、src/utils/excelImport.ts、src/utils/detailContractAggregate.ts、src/mock/data.ts、src/constants/procurementHelp.ts
+不做什么：不改招采执行页定标逻辑；不改需求明细 contractNo 带出链路；不新建独立映射表；persist 不升版本（isProductDefault 可选字段向后兼容）
+
+执行记录：
+- 2026-11-30：方案确认，用户选定方案 A（三项决策全选推荐项），进入编码
+- 2026-11-30：编码完成，tsc 0 错误，build 通过，自检通过
+
+改动清单：
+- src/types/index.ts — 新增字段 — ContractLedger.isProductDefault（物资档案默认有效合同标记）
+- src/pages/Procurement/ContractProcurementPage.tsx — 修改 — 口径卡改双总价（含税总价=签约口径金额/不含税总价=÷(1+税率)，不含税签含税总价显示 —）；新增默认合同开关（关联需求后显示）；save 保存时同 demandId 互斥清理；newLedger 带标记
+- src/utils/detailContractAggregate.ts — 新增函数 — findDefaultLedgerContractForProduct（物资编码→需求明细→合同台账 detailLinks→默认合同优先）
+- src/pages/Procurement/ProcurementDemandPage.tsx — 修改 — findActiveContractForProduct 台账链路优先（合成 Contract/ProductContract 返回，税率百分数转换，不含税签 taxRate=0 不换算）；导入 ctx 加 procurementDemands/contractLedgers
+- src/utils/excelImport.ts — 修改 — ImportContext 加可选台账字段；getValidContractForProduct 台账优先
+- src/pages/Basic/Product.tsx — 修改 — getProductAllContracts/getProductValidContracts 台账默认合同置顶且视为有效
+- src/pages/Basic/ServiceProduct.tsx — 修改 — 同 Product.tsx 同构改造
+- src/mock/data.ts — 修改 — build1125Demo 签约合同标记 isProductDefault: true
+- src/constants/procurementHelp.ts — 修改 — 招采类合同页：新增合同节改双总价+默认合同+一合同一供应商说明（替换过时明细勾选说明）；字段说明加默认合同条目
+- docs/requirements.md — 追加 — 本需求章节
+
+自检结果：
+- 已完成：需求拆解 4 项全部落地；tsc 0 错误；build 成功；互斥逻辑收口在 save 一处；4 处取价链路均有台账优先+旧链路兜底
+- 有遗漏：无
+
+---
+
+需求 #12：物资档案合同信息适配默认合同 + 报价/小程序端说明衔接
+提出日期：2026-11-30
+状态：已完成
+
+需求原文：
+> 1、那物资档案中有效合同信息的取值逻辑也要同步改下。你也记得在物资档案中的功能操作说明中写清楚。2、报价管理的相关页面和功能是不是也要同步调整。3、小程序供应商报价相关页面和功能是不是也要同步调整。给我完成方案，待我确认。4、必将调整后的逻辑说明添加到对应的功能操作说明中。
+
+规范化描述：
+- 功能背景：需求 #11 落地"物资档案默认有效合同"后，物资档案页合同信息展示层未完全适配——合同弹窗有效判定按合同日期比较，台账合成合同（无日期字段）被误判"已停用"归入历史合同；单价取旧静态关联表，台账合同单价显示 "-"
+- 核心诉求：①物资档案"有效合同信息"（查看合同弹窗）取值逻辑适配台账默认合同；②评估报价管理页是否需逻辑调整；③评估小程序报价端是否需调整；④全部调整逻辑写入对应功能操作说明
+- 约束条件：不改报价数据流与采纳算法核心；不改小程序报价表单结构；不改定标/合同链路（#10/#11 已完成）
+
+需求拆解：
+1. [物资档案合同弹窗适配台账默认合同] — Bug修复 — P0 — 验收：台账默认合同显示在"有效合同"区、状态"有效"、含税/不含税单价与税率正确（台账 detailLinks 口径价）、带"默认"徽章；ServiceProduct 同构修复
+2. [物资档案功能操作说明更新] — 文档 — P1 — 验收：helpContent"六、合同管理功能"写清默认有效合同优先取值逻辑
+3. [报价管理 help 衔接说明] — 文档 — P1 — 验收：supplierQuote help 补"与招采定标模型的衔接"节
+4. [小程序报价端说明] — 文档 — P1 — 验收：SupplierQuoteSimulator 加功能操作说明按钮 + 新 help 节点（用户确认选"加 help 按钮"）
+
+方案对比与选型
+现状快照：已有——getProductAllContracts/getProductValidContracts 台账置顶（#11）；合同弹窗独立实现有效判定与单价取值（未走置顶链路的合成数据）；报价管理明细级采纳按最低价、回写 Bidding.quotes（与新定标模型不冲突）；小程序报价端不含税单价+税率填报（不冲突，无 help 按钮）；不具备——弹窗对台账合同的特判与单价合成、报价/小程序端与新模型的衔接说明
+方案对比：
+- 方案 A：弹窗渲染处对 LEDGER 合同特判（isValid 分支+getProductContract 合成 pc）。优点：改动集中在弹窗，旧链路零改动。缺点：合成逻辑在渲染处（约 20 行）
+- 方案 B：改造 getProductAllContracts 返回带 pc 的复合结构。优点：数据统一。缺点：改函数签名波及列表/弹窗多处调用，改动面大
+推荐方案：方案 A，理由：弹窗是唯一消费合成单价的场景，特判最小且不影响其他调用方
+最终选定：方案 A（用户 2026-11-30 确认；小程序端说明选"加 help 按钮"）
+
+改动范围：src/pages/Basic/Product.tsx、src/pages/Basic/ServiceProduct.tsx、src/constants/procurementHelp.ts、src/pages/Procurement/SupplierQuoteSimulator.tsx
+不做什么：不改报价采纳/回写算法（与新模型不冲突）；不改小程序报价表单与提交结构；不改定标逻辑、detailLinks 结构、需求明细 contractNo 链路
+
+执行记录：
+- 2026-11-30：方案确认（AskUserQuestion 两项全选推荐），进入编码
+- 2026-11-30：编码完成，tsc 0 错误，build 通过，自检通过
+
+改动清单：
+- src/pages/Basic/Product.tsx — 修改 — 合同弹窗：isLedgerContract 特判（视为有效）+ getProductContract 合成台账 pc（明细执行价口径，税率百分数，不含税签=0）+ 合同名"默认"徽章 + 有效期"以合同台账为准"；helpContent 六、合同管理功能写入默认合同优先取值逻辑
+- src/pages/Basic/ServiceProduct.tsx — 修改 — 同 Product.tsx 同构改造
+- src/constants/procurementHelp.ts — 修改 — supplierQuote 节点新增"与招采定标模型的衔接（2026-11-30 新规则）"节；新增 supplierQuoteSimulator 节点（报价填法+定标规则衔接）
+- src/pages/Procurement/SupplierQuoteSimulator.tsx — 修改 — 页头加 FeatureHelpButton 引用 supplierQuoteSimulator help
+- docs/requirements.md — 追加 — 本需求章节
+
+自检结果：
+- 已完成：拆解 4 项全部落地；报价管理与小程序端经调研确认逻辑无需改动（仅补说明）；tsc 0 错误；build 通过
+- 有遗漏：无
+
+---
+
+需求 #13：报价改为按供应商整单中标（取消按物资维度采纳）
+提出日期：2026-11-30
+状态：已完成
+
+需求原文：
+> 现在报价是按一个供应商的报价进行整体中标，不会按物资维度进行中标了。这几个页面的功能和显示要做如何调整，给我方案，待我确认。
+
+（附 3 张截图：报价管理「按物资视图」操作列、「按报价单视图」操作列、小程序报价模拟端报价单内物资行采纳标记）
+
+规范化描述：
+- 功能背景：招采业务口径变更——供应商报价不再按单条物资拆开采纳，而是按一张报价单整体中标（一家报价单对应一个成交供应商）。原页面按物资维度提供"采纳/驳回"明细级操作，与新口径冲突，容易造成一家供应商的部分物资中标、部分不中标的歧义状态
+- 核心诉求：①报价裁决收敛为"按报价单视图整单采纳/驳回"唯一入口；②按物资视图降级为只读查看+回写入口，去掉明细级操作按钮；③状态模型归一（三态，partial 废弃）；④回写工单只允许整单采纳的报价；⑤mock 演示数据与功能操作说明同步
+- 约束条件：不改定标兜底逻辑（招采执行用最低合格报价，与裁决粒度无关）；不改小程序报价端表单与提交结构（整单采纳统一写全明细后行标记自然一致）；旧数据兼容（partial 归一显示，不迁移）
+
+需求拆解：
+1. [整单状态三态化] — 功能修改 — P0 — 验收：deriveQuoteStatus 推导归一 submitted/accepted/rejected 三态，全部明细 accepted→整单 accepted；partial 不再产生新数据，旧数据自动归一
+2. [按报价单视图整单裁决] — 功能修改 — P0 — 验收：整单采纳一次写全明细 adoptionStatus（中选家整单 accepted、其余家整单 rejected）；回写工单按钮仅整单 accepted 可用；非 accepted 报价点回写弹拦截提示
+3. [按物资视图只读化] — 功能修改 — P0 — 验收：操作列去掉明细级"采购/驳回"按钮，只留查看详情/回写工单/报价对比；物资详情弹窗去掉"采纳最低价/驳回全部"，加整单口径提示文案（用户拍板：只留查看类）
+4. [mock 数据与说明同步] — 文档/数据 — P1 — 验收：1126 演示工单重建为整单中标场景（工单A 一家整单 accepted、一家整单 rejected、一家 submitted）；procurementHelp 两节点（supplierQuote/supplierQuoteSimulator）改整单口径，statusFlow 三态、partial 项删除
+
+方案对比与选型
+现状快照：已有——报价管理页三视图（物资/报价单/工单）、明细级采纳/驳回按钮、partial 部分采纳状态、整单回写 Bidding.quotes、小程序端物资行采纳标记；不具备——整单唯一裁决口径（原整单函数与明细级函数并存）、非整单报价的回写拦截、三态归一推导
+方案对比：
+- 方案 A：明细字段保留做整单镜像 + partial 废弃归一。实现路径：整单采纳统一写全明细 adoptionStatus、deriveQuoteStatus 三态化、删明细级操作与 partial 新增。优点：types 不破坏、旧数据零迁移、明细行状态=整单结果直观可查。缺点：明细字段语义弱化为镜像（靠注释说明）
+- 方案 B：彻底删除明细 adoptionStatus，只留整单 status。优点：数据模型最干净。缺点：改 types+store+回写+对比+小程序展示多处，旧 localStorage 数据迁移成本高
+推荐方案：方案 A，理由：整单镜像兼容旧数据且改动面最小，业务展示不受影响
+最终选定：方案 A（用户 2026-11-30 确认；另拍板物资视图操作列"只留查看类"）
+
+改动范围：src/types/index.ts、src/pages/Procurement/SupplierQuotePage.tsx、src/mock/data.ts、src/constants/procurementHelp.ts
+不做什么：不改 data.ts L1036 的采购订单 partial 状态（部分收货，与报价无关）；不改招采执行定标兜底；不改小程序报价端逻辑；不改合同/需求侧链路
+
+执行记录：
+- 2026-11-30：方案确认（AskUserQuestion 两项：物资视图只留查看类、整体方案 A），进入编码
+- 2026-11-30：编码完成，tsc 0 错误，build 通过，自检通过
+
+改动清单：
+- src/types/index.ts — 修改 — SupplierQuoteDetail.adoptionStatus 注释改"整单结果镜像"；SupplierQuote.status 注释改整单口径并标注 partial 废弃（类型保留兼容旧数据）
+- src/pages/Procurement/SupplierQuotePage.tsx — 修改 — deriveQuoteStatus 三态化；删除 setDetailAdoption/handleMaterialAccept/handleMaterialReject 明细级操作；物资视图操作列只留查看详情/回写工单；物资详情弹窗删裁决按钮加整单提示；回写加"仅整单 accepted"拦截并整单回写全部明细；handleConfirmSelect 删 material 分支；筛选下拉去 partial；handleAccept 注释整单口径
+- src/mock/data.ts — 修改 — build1126Demo 重建为整单中标演示场景（工单A：湘展整单 accepted/声光整单 rejected/视联 submitted；工单B：两家 submitted 待裁决）
+- src/constants/procurementHelp.ts — 修改 — supplierQuote 六个操作节+三视图节改整单口径；operations 采纳/驳回/回写改整单规则并删除"采纳（按物资视图）"项；statusFlow 三态（partial 行删除）；fields 明细采纳状态改镜像语义；supplierQuoteSimulator 衔接节改整单中标说明
+- docs/requirements.md — 追加 — 本需求章节
+
+自检结果：
+- 已完成：拆解 4 项全部落地；小程序端经调研确认展示逻辑无需改代码（整单写全明细后行标记一致，仅说明同步）；旧数据 partial 兜底显示保留；tsc 0 错误；build 通过
+- 有遗漏：无
