@@ -12,6 +12,7 @@ import Badge from '@/components/common/Badge';
 import FeatureHelpButton from '@/components/common/FeatureHelpButton';
 import { useStore } from '@/store/useStore';
 import { cn, generateId } from '@/utils';
+import { findDefaultLedgerContractForProduct } from '@/utils/detailContractAggregate';
 import type { Product, Contract, ProductContract } from '@/types';
 import * as XLSX from 'xlsx';
 
@@ -78,9 +79,11 @@ const helpContent = {
       items: [
         '操作入口：点击列表「合同信息」列的「查看合同」链接',
         '合同类型：显示采购合同信息，包括合同编号、名称、有效期、单价等',
-        '有效合同判定：当前日期在合同有效期内且合同状态为「生效」',
+        '🆕 物资档案默认有效合同优先：招采合同台账中被标记「物资档案默认有效合同」的那份（同一需求的多份合同只能一份开启，可更换）置顶显示并带「默认」徽章，视为有效合同',
+        '🆕 取价链路：物资编码 → 采购需求明细 → 招采合同台账 detailLinks（逐明细关联）→ 默认有效合同；单价 = 清单明细执行价（按含税价签=含税单价；按不含税价签=不含税单价、税率显示 0%）',
+        '有效合同判定：台账默认合同视为有效；其余合同=当前日期在合同有效期内且合同状态为「生效」',
         '合同单价：显示含税单价，辅助采购决策',
-        '关联关系：一个物资可关联多条合同，但仅显示一条有效合同',
+        '关联关系：一个物资可关联多条合同，但仅显示一条有效合同（默认合同优先）',
         '历史合同：超过有效期或已停用的合同归类为历史合同展示'
       ]
     },
@@ -99,7 +102,7 @@ const helpContent = {
 };
 
 export default function ProductPage() {
-  const { products, addProduct, updateProduct, deleteProduct, contracts, productContracts, categories, addCategory } = useStore();
+  const { products, addProduct, updateProduct, deleteProduct, contracts, productContracts, categories, addCategory, procurementDemands, contractLedgers } = useStore();
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [contractItemFilter, setContractItemFilter] = useState('');
@@ -166,25 +169,50 @@ export default function ProductPage() {
     return productContracts.find(pc => pc.productId === productId);
   };
 
-  // 获取物资关联的所有有效合同
+  // 获取物资关联的所有有效合同（🆕 物资档案默认有效合同（招采台账）视为有效且置顶）
   const getProductValidContracts = (productId: string): Contract[] => {
-    return productContracts
-      .filter(pc => pc.productId === productId)
-      .map(pc => contracts.find(c => c.id === pc.contractId))
-      .filter((c): c is Contract => {
-        if (!c) return false;
-        if (c.status !== 'active') return false;
-        const now = new Date();
-        return now >= new Date(c.startDate) && now <= new Date(c.endDate);
-      });
+    const all = getProductAllContracts(productId);
+    const now = new Date();
+    return all.filter((c) => {
+      if (c.status !== 'active') return false;
+      if (c.id.startsWith('LEDGER-')) return true; // 台账默认合同：状态以合同台账为准
+      return now >= new Date(c.startDate) && now <= new Date(c.endDate);
+    });
   };
 
-  // 获取物资关联的所有合同（不限有效）
+  // 获取物资关联的所有合同（不限有效；🆕 物资档案默认有效合同（招采台账）优先置顶）
   const getProductAllContracts = (productId: string): Contract[] => {
-    return productContracts
+    const result: Contract[] = [];
+    // 🆕 台账链路：物资编码 → 需求明细 → 合同台账 detailLinks（isProductDefault 默认合同优先）
+    const p = products.find((x) => x.id === productId);
+    if (p) {
+      const lc = findDefaultLedgerContractForProduct(p.code, { procurementDemands, contractLedgers });
+      if (lc) {
+        result.push({
+          id: `LEDGER-${lc.contractNo}`,
+          contractNo: lc.contractNo,
+          contractName: lc.contractName,
+          supplierName: lc.supplierName,
+          type: 'purchase',
+          amount: 0,
+          startDate: '',
+          endDate: '',
+          status: 'active',
+          operator: '',
+          createTime: '',
+        } as unknown as Contract);
+      }
+    }
+    // 旧链路兜底：物资档案静态合同关联（去重后追加）
+    productContracts
       .filter(pc => pc.productId === productId)
       .map(pc => contracts.find(c => c.id === pc.contractId))
-      .filter((c): c is Contract => !!c);
+      .forEach((c) => {
+        if (!c) return;
+        if (result.some((r) => r.contractNo && r.contractNo === c.contractNo)) return;
+        result.push(c);
+      });
+    return result;
   };
 
   const filteredData = useMemo(() => {
@@ -1014,23 +1042,40 @@ export default function ProductPage() {
               }
 
               const now = new Date();
-              const validContracts = allContracts.filter(c =>
-                c.status === 'active' &&
-                now >= new Date(c.startDate) &&
-                now <= new Date(c.endDate)
-              );
-              const historicalContracts = allContracts.filter(c =>
-                !(c.status === 'active' &&
+              // 🆕 物资档案默认有效合同（招采台账链路）：LEDGER- 前缀合同视为有效，单价/税率从台账 detailLinks 合成
+              const ledgerLc = findDefaultLedgerContractForProduct(contractModalProduct.code, { procurementDemands, contractLedgers });
+              const isLedgerContract = (contractId: string) =>
+                !!ledgerLc && contractId === `LEDGER-${ledgerLc.contractNo}`;
+              const isValidContract = (c: Contract) =>
+                isLedgerContract(c.id) ||
+                (c.status === 'active' &&
                   now >= new Date(c.startDate) &&
-                  now <= new Date(c.endDate))
-              );
+                  now <= new Date(c.endDate));
+              const validContracts = allContracts.filter(isValidContract);
+              const historicalContracts = allContracts.filter((c) => !isValidContract(c));
 
-              // 每个物资仅关联一个有效合同：取有效合同列表中的第一个
+              // 每个物资仅关联一个有效合同：取有效合同列表中的第一个（台账默认合同已置顶）
               const validContract = validContracts.length > 0 ? validContracts[0] : null;
 
-              // 辅助函数：获取合同关联信息
+              // 辅助函数：获取合同关联信息（🆕 台账默认合同合成单价/税率）
               const getProductContract = (contractId: string): ProductContract | undefined => {
-                return productContracts.find(pc => pc.productId === contractModalProduct.id && pc.contractId === contractId);
+                const staticPc = productContracts.find(pc => pc.productId === contractModalProduct.id && pc.contractId === contractId);
+                if (staticPc) return staticPc;
+                if (isLedgerContract(contractId) && ledgerLc) {
+                  return {
+                    id: `LEDGER-PC-${contractModalProduct.id}`,
+                    productId: contractModalProduct.id,
+                    contractId,
+                    contractNo: ledgerLc.contractNo,
+                    contractName: ledgerLc.contractName,
+                    unitPrice: ledgerLc.unitPrice,
+                    // 百分数口径：含税签=税率%；不含税签=0（合同价即不含税口径，不换算）
+                    taxRate: ledgerLc.taxRate != null ? Math.round(ledgerLc.taxRate * 100) : 0,
+                    isContractItem: true,
+                    priceRemark: `招采合同明细执行价${ledgerLc.isDefault ? '（物资档案默认有效合同）' : ''}`,
+                  };
+                }
+                return undefined;
               };
 
               const renderContractTable = (contracts: Contract[], title: string, bgClass: string) => (
@@ -1053,9 +1098,11 @@ export default function ProductPage() {
                       </thead>
                       <tbody>
                         {contracts.map((contract) => {
-                          const isValid = contract.status === 'active' &&
-                            now >= new Date(contract.startDate) &&
-                            now <= new Date(contract.endDate);
+                          const isLedger = isLedgerContract(contract.id);
+                          const isValid = isLedger ||
+                            (contract.status === 'active' &&
+                              now >= new Date(contract.startDate) &&
+                              now <= new Date(contract.endDate));
                           const pc = getProductContract(contract.id);
                           const unitPrice = pc?.unitPrice;
                           const taxRate = pc?.taxRate;
@@ -1067,9 +1114,14 @@ export default function ProductPage() {
                           return (
                             <tr key={contract.id} className="border-t border-slate-100">
                               <td className="px-3 py-2 font-medium whitespace-nowrap">{contract.contractNo}</td>
-                              <td className="px-3 py-2 whitespace-nowrap">{contract.contractName}</td>
+                              <td className="px-3 py-2 whitespace-nowrap">
+                                {contract.contractName}
+                                {isLedger && <span className="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-amber-100 text-amber-700 border border-amber-200 align-middle">默认</span>}
+                              </td>
                               <td className="px-3 py-2 whitespace-nowrap">{contractType}</td>
-                              <td className="px-3 py-2 whitespace-nowrap">{contract.startDate} ~ {contract.endDate}</td>
+                              <td className="px-3 py-2 whitespace-nowrap">
+                                {isLedger ? '以合同台账为准' : `${contract.startDate} ~ ${contract.endDate}`}
+                              </td>
                               <td className="px-3 py-2 text-right whitespace-nowrap">
                                 {untaxedUnitPrice !== undefined ? `¥ ${untaxedUnitPrice.toFixed(2)}` : '-'}
                               </td>

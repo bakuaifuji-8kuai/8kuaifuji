@@ -3,6 +3,8 @@ import { useStore } from '@/store/useStore';
 import type { Bidding, CatalogCompareItem, SupplierQuote, SupplierQuoteDetail, ProcurementDemandType, Attachment } from '@/types';
 import { MOCK_BIDDINGS, MOCK_SUPPLIER_QUOTES } from '@/mock/biddingMockData';
 import { ChevronLeft, ChevronDown, FileText, AlertTriangle, CheckCircle2, Clock, User, Building2, MapPin, Calendar, Hash, Paperclip, FileDown, Upload } from 'lucide-react';
+import FeatureHelpButton from '@/components/common/FeatureHelpButton';
+import { PROCUREMENT_HELP } from '@/constants/procurementHelp';
 
 // ========== Mock 供应商身份（localStorage 切换） ==========
 interface MockSupplierUser {
@@ -1078,6 +1080,7 @@ export default function SupplierQuoteSimulator() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <FeatureHelpButton content={PROCUREMENT_HELP.supplierQuoteSimulator} />
             <button
               onClick={() => setSupplierPickerOpen(true)}
               className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-[12px] text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition"
