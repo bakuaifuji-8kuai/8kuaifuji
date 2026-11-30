@@ -124,6 +124,30 @@
   .cmp-after .n-arrow { color: var(--accent); }
   .cmp-note { font-size: 12.8px; color: var(--faint); margin: 8px 0 0 38px; line-height: 1.6; }
 
+  /* ===== 页面说明卡 ===== */
+  .pg-card {
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 12px;
+    padding: 16px 20px; margin: 12px 0;
+    box-shadow: 0 2px 8px rgba(30,41,59,0.05);
+  }
+  .pg-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .pg-head .pg-icon {
+    width: 24px; height: 24px; border-radius: 7px; flex: none;
+    background: var(--accent-grad); color: #fff; font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .pg-head .pg-name { font-size: 16px; font-weight: 700; }
+  .pg-head .pg-role { font-size: 12.8px; color: var(--faint); margin-left: auto; white-space: nowrap; }
+  ul.pg-list { list-style: none; margin-top: 4px; }
+  ul.pg-list li {
+    position: relative; padding: 4px 0 4px 20px; font-size: 14.3px; color: #334155;
+  }
+  ul.pg-list li::before {
+    content: ""; position: absolute; left: 3px; top: 12px;
+    width: 7px; height: 7px; border-radius: 2.5px; background: var(--accent-grad);
+  }
+  ul.pg-list li b { color: var(--ink); }
+
   /* ===== 结尾说明 ===== */
   .ending {
     margin-top: 36px; border-radius: 12px; padding: 14px 18px; font-size: 14.5px;
@@ -308,6 +332,104 @@
       </div>
       <p class="cmp-note">中选规则：含税总价最低的报价单整体中选，并列最低价由采购方人工指定。物资视图降级为只读查看与回写入口；小程序报价端填报逻辑不变，行标记随整单结果自动一致。</p>
       <div class="item-pages"><span>目录内供应商报价页</span><span>小程序报价模拟端</span></div>
+    </div>
+  </section>
+
+  <!-- ============ 三、改动页面与功能逻辑说明 ============ -->
+  <section class="chapter">
+    <h2 class="ch-title">三、改动页面与功能逻辑说明</h2>
+    <p class="body-text">本次改造共涉及九个页面（端），各页面的功能改动逻辑逐页说明如下：</p>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">1</span><span class="pg-name">招采执行页（定标环节）</span><span class="pg-role">工单登记 · 审批 · 报价 · 评审 · 定标</span></div>
+      <ul class="pg-list">
+        <li>工单定标支持<b>勾选多家供应商</b>，形成需求级中标名单并贯穿全部清单明细；十一种采购方式统一适用</li>
+        <li><b>单价下沉</b>：每条清单明细记录一个执行价，所有中标供应商共用；中标名单只登记供应商与税率</li>
+        <li><b>税率分流</b>：框架合同清单内由框架合同自动带出锁定；清单外、新增供应商目录在名单上人工登记，明细行不设税率</li>
+        <li><b>定标校验与兜底</b>：清单外、新增供应商需求必须勾选中标供应商；未人工定标按最低合格报价自动兜底</li>
+        <li>中标结果区改版为"需求级多家中标"展示，明确单价在清单明细填写</li>
+      </ul>
+    </div>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">2</span><span class="pg-name">合同签订页</span><span class="pg-role">招采类合同新增 / 编辑</span></div>
+      <ul class="pg-list">
+        <li><b>一合同一供应商</b>：选择关联需求后自动带出中标供应商；历史多供应商明细自动锁定第一家</li>
+        <li><b>按中标记录签约</b>：关联明细区展示定标结果（中标供应商 / 执行单价 / 总价），按"明细 × 供应商"展开行勾选本次签约组合</li>
+        <li><b>防重复签约</b>：已被其他合同签约的组合锁死不可再选，并做防重复校验</li>
+        <li><b>双总价口径</b>：金额口径卡只显示不含税总价与含税总价，支持按含税价签或不含税价签</li>
+        <li><b>默认有效合同开关</b>：同一需求多份合同只能一份开启、可随时更换，开启时自动关闭其他标记</li>
+        <li><b>所属项目自动带出</b>：从关联需求带出（可编辑），供台账归类与项目金额预警使用</li>
+      </ul>
+    </div>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">3</span><span class="pg-name">合同台账页</span><span class="pg-role">合同登记 · 金额 · 提醒</span></div>
+      <ul class="pg-list">
+        <li>列表新增<b>"所属项目"列</b>，同一项目下多份按明细签约的合同按项目归类汇总金额</li>
+        <li>合同通过清单明细逐条挂接需求明细行，支持一条明细被多份合同全额关联</li>
+        <li>详情弹窗新增<b>"关联需求明细"只读表</b>：明细预算、关联合同数、合同金额、预警状态徽章</li>
+        <li>支付占比提醒与到期提醒基于<b>主合同 + 补充协议累计值</b>计算</li>
+      </ul>
+    </div>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">4</span><span class="pg-name">招采预警看板</span><span class="pg-role">全模块预警中心</span></div>
+      <ul class="pg-list">
+        <li>新增<b>"需求明细聚合预警"区块</b>：同一明细的多份关联合同取<b>金额最大值</b>对比明细预算——分签不误报、真超支必报警</li>
+        <li>三档状态：预算内（绿）、接近预算（黄，达到九成）、超支（红），按紧急程度排序</li>
+        <li>与台账的所属项目归类互补：明细级防超签、项目级汇总金额</li>
+      </ul>
+    </div>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">5</span><span class="pg-name">招采需求申请管理页</span><span class="pg-role">需求提报源头</span></div>
+      <ul class="pg-list">
+        <li>选料取价<b>优先"默认有效合同"</b>，未标记时兜底原有物资合同关联链路</li>
+        <li>清单内命中默认合同的物资行<b>自动带价并锁定</b>不可修改</li>
+        <li>电子表格批量导入的合同价判定同样优先默认合同，与手工选料口径一致</li>
+      </ul>
+    </div>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">6</span><span class="pg-name">物资档案页</span><span class="pg-role">物资基础档案</span></div>
+      <ul class="pg-list">
+        <li>合同弹窗：<b>默认有效合同置顶</b>显示并带"默认"徽章，展示含税单价、不含税单价与税率</li>
+        <li>台账来源合同的有效期以合同台账为准展示</li>
+        <li>功能操作说明写入默认合同优先取值逻辑</li>
+      </ul>
+    </div>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">7</span><span class="pg-name">服务产品档案页</span><span class="pg-role">服务类基础档案</span></div>
+      <ul class="pg-list">
+        <li>与物资档案<b>同构适配</b>：默认合同识别、价格与税率展示规则完全一致</li>
+        <li>多份合同场景下取价来源同样以默认合同唯一确定</li>
+      </ul>
+    </div>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">8</span><span class="pg-name">目录内供应商报价页</span><span class="pg-role">线上报价裁决工作台</span></div>
+      <ul class="pg-list">
+        <li><b>整单裁决唯一入口</b>（按报价单视图）：整单采纳、整单驳回，含税总价最低者整体中选，并列时人工指定</li>
+        <li><b>按物资视图降级只读</b>：只留查看详情、回写工单、报价对比；详情弹窗去掉裁决按钮并提示去按报价单视图操作</li>
+        <li><b>状态归一三态</b>：已提交 / 已采纳 / 已驳回；"部分采纳"废弃，历史数据自动归一显示</li>
+        <li><b>回写拦截</b>：仅整单采纳的报价可回写工单，整单回写全部明细形成执行价；未采纳报价回写被拦截提示</li>
+        <li>移除报价单删除按钮，保留裁决痕迹；状态筛选同步去掉"部分采纳"；演示数据重建为整单场景</li>
+      </ul>
+    </div>
+
+    <div class="pg-card">
+      <div class="pg-head"><span class="pg-icon">9</span><span class="pg-name">小程序报价模拟端</span><span class="pg-role">供应商报价填报</span></div>
+      <ul class="pg-list">
+        <li>填报逻辑<b>保持不变</b>（整张报价单提交），与新口径天然兼容</li>
+        <li>物资行采纳标记随整单结果自动一致，无需人工核对</li>
+        <li>新增"功能操作说明"按钮，说明报价填法与后台定标规则的衔接</li>
+      </ul>
+    </div>
+
+    <div class="callout tint" style="margin-top:16px;">
+      <b>说明同步</b>：以上各页内置的"功能操作说明"帮助弹层已同步更新为新口径（定标规则、签约规则、整单中标、默认合同、项目归类预警）。
     </div>
   </section>
 
