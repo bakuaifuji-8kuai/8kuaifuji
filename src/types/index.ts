@@ -1463,9 +1463,9 @@ export interface CatalogCompareItem {
   winningSuppliers?: Array<{
     supplierId: string;
     supplierName: string;
-    /** 签约口径单价：taxRate 有值时 = 含税价；taxRate 为空时 = 不含税价（合同按此口径签） */
-    unitPrice: number;
-    /** 🆕 税率：有值 = 该供应商按含税价签合同；为空 = 按不含税价签（招采执行定标时决定） */
+    /** ⚠️ 已废弃（旧数据兼容保留）：单价改由清单明细行填写（每条明细一个执行价，所有中标供应商共用），供应商差异只在税率口径 */
+    unitPrice?: number;
+    /** 🆕 税率口径：有值 = 该供应商按含税价签合同；为空 = 按不含税价签。清单外/新增供应商在中标供应商列表填写；框架清单内从合同自动带出 */
     taxRate?: number;
     quoteId?: string;
     confirmedAt?: string;
@@ -1522,9 +1522,9 @@ export interface OfflineDetailItem {
   winningSuppliers?: Array<{
     supplierId: string;
     supplierName: string;
-    /** 签约口径单价：taxRate 有值时 = 含税价；taxRate 为空时 = 不含税价 */
-    unitPrice: number;
-    /** 🆕 税率：有值 = 按含税价签合同；为空 = 按不含税价签 */
+    /** ⚠️ 已废弃（旧数据兼容保留）：单价改由清单明细行填写（每条明细一个执行价，所有中标供应商共用），供应商差异只在税率口径 */
+    unitPrice?: number;
+    /** 🆕 税率口径：有值 = 该供应商按含税价签合同；为空 = 按不含税价签。清单外/新增供应商在中标供应商列表填写；框架清单内从合同自动带出 */
     taxRate?: number;
     quoteId?: string;
     confirmedAt?: string;
@@ -1685,13 +1685,13 @@ export interface Bidding {
 
   winningSupplierId?: string;           // 中标供应商（旧单值，取 winningSuppliers[0] 兜底）
   winningSupplierName?: string;         // 旧单值兜底
-  /** 🆕 需求级多家中标供应商名单（贯穿全需求所有明细；每家自己的签约口径单价） */
+  /** 🆕 需求级多家中标供应商名单（贯穿全需求所有明细；单价统一在清单明细填写，供应商差异只在税率口径） */
   winningSuppliers?: Array<{
     supplierId: string;
     supplierName: string;
-    /** 签约口径单价：taxRate 有值时 = 含税价；taxRate 为空时 = 不含税价 */
-    unitPrice: number;
-    /** 🆕 税率：有值 = 按含税价签合同（税率即合同税率）；为空 = 按不含税价签 */
+    /** ⚠️ 已废弃（旧数据兼容保留）：单价改由清单明细行填写（每条明细一个执行价，所有中标供应商共用），供应商差异只在税率口径 */
+    unitPrice?: number;
+    /** 🆕 税率口径：有值 = 该供应商按含税价签合同；为空 = 按不含税价签。清单外/新增供应商在中标供应商列表填写；框架清单内从合同自动带出 */
     taxRate?: number;
     confirmedAt?: string;
   }>;

@@ -533,25 +533,24 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
     });
   });
 
-  /** 从工单提取需求级中标供应商名单（每家含口径价与税率：taxRate 有值=按含税价签，空=按不含税价签） */
+  /** 从工单提取需求级中标供应商名单（税率口径：taxRate 有值=按含税价签，空=按不含税价签；单价不在名单上 — 唯一价源=工单清单明细行） */
   const extractDemandWinners = (bidding: (typeof biddings)[number] | null): Array<{
-    supplierId: string; supplierName: string; unitPrice: number; taxRate?: number;
+    supplierId: string; supplierName: string; taxRate?: number;
   }> => {
     if (!bidding) return [];
-    const top = (bidding.winningSuppliers || []) as Array<{ supplierId: string; supplierName: string; unitPrice: number; taxRate?: number }>;
-    if (top.length > 0) return top;
+    const top = (bidding.winningSuppliers || []) as Array<{ supplierId: string; supplierName: string; taxRate?: number }>;
+    if (top.length > 0) return top.map((w) => ({ supplierId: w.supplierId, supplierName: w.supplierName, taxRate: w.taxRate }));
     // 兜底：明细行中标名单去重
-    const dedup = new Map<string, { supplierId: string; supplierName: string; unitPrice: number; taxRate?: number }>();
+    const dedup = new Map<string, { supplierId: string; supplierName: string; taxRate?: number }>();
     [...(bidding.items || []), ...((bidding as any).offlineDetails || [])].forEach((line: any) => {
       (line.winningSuppliers || []).forEach((w: any) => {
-        if (!dedup.has(w.supplierId)) dedup.set(w.supplierId, { supplierId: w.supplierId, supplierName: w.supplierName, unitPrice: w.unitPrice || 0, taxRate: w.taxRate });
+        if (!dedup.has(w.supplierId)) dedup.set(w.supplierId, { supplierId: w.supplierId, supplierName: w.supplierName, taxRate: w.taxRate });
       });
     });
     if (dedup.size === 0 && (bidding as any).winningSupplierName) {
       // 旧单值兜底：旧数据只有含税价 → 默认含税 13% 口径
       const sid = suppliers.find((s) => s.name === (bidding as any).winningSupplierName)?.id || '';
-      const price = (bidding as any).execUnitPriceIncludingTax ?? (bidding as any).unitPriceIncludingTax ?? 0;
-      if (sid) dedup.set(sid, { supplierId: sid, supplierName: (bidding as any).winningSupplierName, unitPrice: price, taxRate: 0.13 });
+      if (sid) dedup.set(sid, { supplierId: sid, supplierName: (bidding as any).winningSupplierName, taxRate: 0.13 });
     }
     return Array.from(dedup.values());
   };
@@ -563,25 +562,38 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
   }));
   const selectedWinRow = winningSupplierRows.find((r) => r.supplierId === form.supplierId) || null;
 
-  // 🆕 口径换算：含税 → 不含税 = 含税 / (1 + 税率)
-  const inclToExcl = (inclPrice: number, taxRate: number | undefined) => inclPrice / (1 + (taxRate ?? 0.13));
-
   /**
    * 🆕 按中标供应商生成合同明细关联（一份合同自动关联该需求全部明细，无需手动勾选明细）
-   * 签约口径取自招采执行定标：中标时填了税率 → 按含税价签；没填税率 → 按不含税价签
+   * 🆕 新模型：单价唯一来源 = 工单清单明细行（每条明细一个执行价，所有中标供应商共用），供应商差异只在税率口径
+   * 签约口径取自招采执行定标：中标时填了税率 → 按含税价签（明细执行价=含税价，不含税单价=价/(1+税率)）；
+   * 没填税率 → 按不含税价签（明细执行价原值口径）
    */
-  const buildLinksForSupplier = (demand: (typeof procurementDemands)[number], row: { supplierId: string; unitPrice: number; taxRate?: number }) => {
+  const buildLinksForSupplier = (
+    demand: (typeof procurementDemands)[number],
+    row: { supplierId: string; taxRate?: number },
+    bidding: (typeof biddings)[number] | null,
+  ) => {
     const incl = row.taxRate != null;
     const r2 = (v: number) => Math.round(v * 100) / 100;
-    return (demand.details ?? []).map((d) => ({
-      demandId: demand.id,
-      demandNo: demand.demandNo,
-      detailId: d.id,
-      supplierId: row.supplierId,
-      unitPrice: row.unitPrice,               // 口径单价（即合同单价）
-      priceType: incl ? ('incl_tax' as const) : ('excl_tax' as const),
-      unitPriceExcludingTax: incl ? r2(inclToExcl(row.unitPrice, row.taxRate)) : r2(row.unitPrice),
-    }));
+    // 工单明细执行价（按 demandDetailId 匹配；兜底按需求明细下标对齐）
+    const bidLines: any[] = [...((bidding as any)?.items || []), ...((bidding as any)?.offlineDetails || [])];
+    return (demand.details ?? []).map((d) => {
+      const line = bidLines.find((l: any) => l.demandDetailId === d.id)
+        || bidLines[(demand.details ?? []).indexOf(d)];
+      const rawPrice = line
+        ? (line.unitPriceIncludingTax ?? line.execUnitPriceIncludingTax ?? line.unitPriceExcludingTax ?? line.execUnitPriceExcludingTax ?? 0)
+        : 0;
+      const unitPrice = r2(rawPrice);          // 明细执行价（即合同单价，口径见 priceType）
+      return {
+        demandId: demand.id,
+        demandNo: demand.demandNo,
+        detailId: d.id,
+        supplierId: row.supplierId,
+        unitPrice,
+        priceType: incl ? ('incl_tax' as const) : ('excl_tax' as const),
+        unitPriceExcludingTax: incl ? r2(unitPrice / (1 + row.taxRate!)) : unitPrice,
+      };
+    });
   };
 
   // 🆕 选择本合同供应商：签约口径自动取自招采执行（填了税率=按含税价签），明细关联自动生成，金额自动计算
@@ -595,8 +607,12 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
     }
     const incl = row.taxRate != null;
     const r2 = (v: number) => Math.round(v * 100) / 100;
-    const links = buildLinksForSupplier(currentDemand, row);
-    const total = (currentDemand.details ?? []).reduce((s, d) => s + row.unitPrice * d.quantity, 0);
+    const links = buildLinksForSupplier(currentDemand, row, currentBidding);
+    // 🆕 合同金额 = Σ 明细执行单价 × 数量（明细单价为唯一价源，每家中标供应商共用，每家金额相同）
+    const total = links.reduce((s, l) => {
+      const d = (currentDemand.details ?? []).find((dd) => dd.id === l.detailId);
+      return s + l.unitPrice * (d?.quantity || 0);
+    }, 0);
     update({
       supplierId: sid,
       counterpartyName: row.supplierName,
@@ -615,7 +631,7 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
       if (editing && c.id === editing.id) return;
       (c.detailLinks ?? []).forEach((l) => { if (l.demandId === demand.id && l.supplierId) occ.add(l.supplierId); });
     });
-    return extractDemandWinners(bidding).filter((w) => w.unitPrice > 0 && !occ.has(w.supplierId));
+    return extractDemandWinners(bidding).filter((w) => !occ.has(w.supplierId));
   };
 
   // 本合同供应商下拉：仅列出「未被他合同签约」的中标供应商（全部签完的不出现）
@@ -693,8 +709,12 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
       patch.counterpartyName = defaultRow.supplierName;
       patch.priceType = incl ? 'incl_tax' : 'excl_tax';
       patch.taxRate = incl ? defaultRow.taxRate : undefined;
-      patch.detailLinks = buildLinksForSupplier(demand, defaultRow);
-      patch.amount = r2((demand.details ?? []).reduce((s, d) => s + defaultRow.unitPrice * d.quantity, 0));
+      patch.detailLinks = buildLinksForSupplier(demand, defaultRow, bidding);
+      // 🆕 合同金额 = Σ 明细执行单价 × 数量（明细单价为唯一价源，每家中标供应商共用）
+      patch.amount = r2(patch.detailLinks.reduce((s, l) => {
+        const d = (demand.details ?? []).find((dd) => dd.id === l.detailId);
+        return s + l.unitPrice * (d?.quantity || 0);
+      }, 0));
     } else {
       patch.detailLinks = [];
     }
@@ -814,8 +834,7 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
                           按含税价签（税率 {(selectedWinRow.taxRate * 100).toFixed(0)}%）
                         </span>
                         <span className="text-slate-600">该供应商中标时已填税率</span>
-                        <span className="text-slate-600">含税单价 <b className="text-indigo-700">¥{selectedWinRow.unitPrice.toFixed(2)}</b></span>
-                        <span className="text-slate-500">不含税 ¥{inclToExcl(selectedWinRow.unitPrice, selectedWinRow.taxRate).toFixed(2)}</span>
+                        <span className="text-slate-500">合同单价 = 清单明细执行价；不含税单价 = 明细执行价 / (1 + 税率)</span>
                       </>
                     ) : (
                       <>
@@ -823,12 +842,12 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
                           按不含税价签
                         </span>
                         <span className="text-slate-600">该供应商中标时未填税率</span>
-                        <span className="text-slate-600">不含税单价 <b className="text-emerald-700">¥{selectedWinRow.unitPrice.toFixed(2)}</b></span>
+                        <span className="text-slate-500">合同单价 = 清单明细执行价（原值口径）</span>
                       </>
                     )}
                   </div>
                   <div className="mt-2 text-xs text-slate-500">
-                    💰 合同金额（自动）= 口径单价 × 需求各明细数量合计；本需求每家中标供应商各签一份合同
+                    💰 合同金额（自动）= Σ 清单明细执行单价 × 数量（单价唯一来源 = 招采工单清单明细，所有中标供应商共用明细单价，供应商差异只在税率口径）；本需求每家中标供应商各签一份合同
                   </div>
                 </div>
               ) : form.supplierId ? (

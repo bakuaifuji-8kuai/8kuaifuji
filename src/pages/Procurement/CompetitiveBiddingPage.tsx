@@ -314,6 +314,9 @@ export default function CompetitiveBiddingPage() {
   ];
 
   const [editItem, setEditItem] = useState<Bidding | null>(null);
+  // 🆕 当前编辑工单关联需求的框架清单类型：清单内（within_framework）= 中标供应商/税率从框架合同自动带出锁定，不手选
+  const editLinkedDemand = editItem ? (procurementDemands as any[]).find((d) => d.id === editItem.demandId) : null;
+  const editWithinFramework = editLinkedDemand?.procurementType === 'within_framework';
   const [isNew, setIsNew] = useState(false);
   const [viewItem, setViewItem] = useState<Bidding | null>(null);
   const [selectedSuppliers, setSelectedSuppliers] = useState<string[]>([]);
@@ -617,82 +620,71 @@ export default function CompetitiveBiddingPage() {
   };
 
   /**
-   * 🆕 需求级多家中标（每家独立口径）：
-   * 给定中标供应商 ID 列表 + 工单，生成每家中标记录（单价 + 税率口径）
-   * - 已在名单里的供应商：保留其手改单价/税率
-   * - 新选中的供应商：
-   *   · 目录内比价 → 从其合格报价取最低含税单价（自动锁定）+ 报价税率（含税口径）
-   *   · 线下流程 → 默认取清单第一条明细的不含税执行价，默认不含税口径（taxRate 空）
+   * 🆕 需求级多家中标（新模型）：单价唯一来源 = 清单明细行（每条明细一个执行价，所有中标供应商共用），供应商差异只在税率口径
+   * - 框架清单内（within_framework）：供应商/税率从框架合同自动带出锁定，不手选（不需要再确定供应商与价格与税率）
+   * - 清单外/新增供应商：供应商在中标结果区勾选，税率在中标供应商列表填写，单价在清单明细填写
    */
   const computeUnifiedWinning = (bidding: Bidding, supplierIds: string[]): Array<{
-    supplierId: string; supplierName: string; unitPrice: number; taxRate?: number;
+    supplierId: string; supplierName: string; taxRate?: number;
   }> => {
+    const demand = procurementDemands.find((d) => d.id === bidding.demandId);
+    const within = demand?.procurementType === 'within_framework';
+
+    // 框架清单内：按需求明细的框架合同反查供应商 + 合同税率（自动带出，不手选）
+    if (within) {
+      const map = new Map<string, { supplierId: string; supplierName: string; taxRate?: number }>();
+      (demand?.details || []).forEach((d: any) => {
+        const line = [...(bidding.items || []), ...((bidding as any).offlineDetails || [])]
+          .find((l: any) => l.demandDetailId === d.id);
+        let sname: string | undefined = line?.winningSupplierName;
+        if (!sname && d.contractNo) {
+          const c = (contracts as any[]).find((cc) => cc.contractNo === d.contractNo);
+          sname = c?.supplierName;
+        }
+        if (!sname) return;
+        // 名称反查供应商档案修正 id
+        const sup = (suppliers as Supplier[]).find((s) => s.name === sname);
+        const sn = sup?.name || sname;
+        if (!map.has(sn)) map.set(sn, { supplierId: sup?.id || sn, supplierName: sn, taxRate: d.taxRate ?? 0.13 });
+      });
+      return Array.from(map.values());
+    }
+
+    // 清单外/新增供应商：按勾选名单生成，税率保留手改值
     if (supplierIds.length === 0) return [];
     const supList = (suppliers as Supplier[]).filter((s) => supplierIds.includes(s.id));
     const existing = bidding.winningSuppliers || [];
-
     return supList.map((s) => {
-      // 已在名单里 → 保留手改值
       const prev = existing.find((w) => w.supplierId === s.id);
-      if (prev) return { supplierId: s.id, supplierName: s.name, unitPrice: prev.unitPrice, taxRate: prev.taxRate };
-
-      if (isCatalogCompare(bidding.procurementMethod)) {
-        // 目录内比价：该供应商合格报价里的最低含税单价（自动锁定含税口径）
-        const myQuotes = (bidding.quotes || []).filter((q) => q.supplierId === s.id && q.isQualified);
-        const prices: number[] = [];
-        let rate = 0.13;
-        myQuotes.forEach((q) => {
-          if (q.taxRate != null) rate = q.taxRate;
-          (q.details || []).forEach((d) => { if (d.unitPrice > 0) prices.push(d.unitPrice); });
-        });
-        return { supplierId: s.id, supplierName: s.name, unitPrice: prices.length > 0 ? Math.min(...prices) : 0, taxRate: rate };
-      }
-      // 线下流程：清单第一条明细的不含税执行价，默认不含税口径
-      const firstItem = (bidding.offlineDetails || bidding.items || [])[0] as any;
-      const defPrice = firstItem
-        ? (firstItem.unitPriceExcludingTax ?? (firstItem.execUnitPriceIncludingTax ? firstItem.execUnitPriceIncludingTax / 1.13 : (firstItem.unitPrice ?? 0)))
-        : 0;
-      return { supplierId: s.id, supplierName: s.name, unitPrice: Math.round(defPrice * 100) / 100, taxRate: undefined };
+      return { supplierId: s.id, supplierName: s.name, taxRate: prev?.taxRate };
     });
   };
 
-  /** 线下流程/编辑弹窗里，本地更新 editItem：中标名单（每家口径价）→ 顶层 + 所有明细行 + 明细价格同步回显 */
+  /** 编辑弹窗里，本地更新 editItem：中标名单 → 顶层 + 所有明细行（单价不在供应商行维护，在清单明细填写，这里不写价格） */
   const applyUnifiedWinningToEditLocal = (
-    suppliers2: Array<{ supplierId: string; supplierName: string; unitPrice: number; taxRate?: number }>,
+    suppliers2: Array<{ supplierId: string; supplierName: string; taxRate?: number }>,
   ) => {
     if (!editItem) return;
-    // 第一家的口径价同步到明细行做只读回显（价源 = 中标供应商价格表，单一数据源）
-    const w0 = suppliers2[0];
-    const wEx = w0 ? (w0.taxRate != null ? w0.unitPrice / (1 + w0.taxRate) : w0.unitPrice) : null;
-    const wIncl = w0 && w0.taxRate != null ? w0.unitPrice : null;
     const r2 = (v: number) => Math.round(v * 100) / 100;
     const items = (editItem.items || []).map((it: any) => ({
       ...it,
-      winningSuppliers: suppliers2.map((s) => ({ supplierId: s.supplierId, supplierName: s.supplierName, unitPrice: s.unitPrice, taxRate: s.taxRate })),
+      winningSuppliers: suppliers2.map((s) => ({ supplierId: s.supplierId, supplierName: s.supplierName, taxRate: s.taxRate })),
       winningSupplierId: suppliers2[0]?.supplierId || undefined,
       winningSupplierName: suppliers2[0]?.supplierName || undefined,
-      ...(isCatalogCompare(editItem.procurementMethod) && wEx != null ? {
-        execUnitPriceExcludingTax: r2(wEx),
-        execUnitPriceIncludingTax: wIncl != null ? r2(wIncl) : r2(wEx),
-        supplierAmountExTax: r2(wEx * (it.quantity || 0)),
-      } : {}),
     }));
     const offlineDetails = (editItem.offlineDetails || []).map((o: any) => ({
       ...o,
-      winningSuppliers: suppliers2.map((s) => ({ supplierId: s.supplierId, supplierName: s.supplierName, unitPrice: s.unitPrice, taxRate: s.taxRate })),
+      winningSuppliers: suppliers2.map((s) => ({ supplierId: s.supplierId, supplierName: s.supplierName, taxRate: s.taxRate })),
       winningSupplierId: suppliers2[0]?.supplierId || undefined,
       winningSupplierName: suppliers2[0]?.supplierName || undefined,
-      ...(wEx != null ? {
-        unitPriceExcludingTax: r2(wEx),
-        taxRate: w0?.taxRate ?? 0,
-        unitPriceIncludingTax: wIncl != null ? r2(wIncl) : r2(wEx),
-        amountExcludingTax: r2(wEx * (o.quantity || 0)),
-        amountIncludingTax: r2((wIncl != null ? wIncl : wEx) * (o.quantity || 0)),
-      } : {}),
     }));
-    const totalQty = (offlineDetails.length > 0 ? offlineDetails : items).reduce((s, o: any) => s + (o.quantity || 0), 0);
+    // 中标金额 = Σ明细执行单价 × 数量（所有中标供应商共用明细单价，每家合同金额相同）
+    const lines = offlineDetails.length > 0 ? offlineDetails : items;
     const totalAmount = suppliers2.length > 0
-      ? Math.round(suppliers2.reduce((sum, s) => sum + s.unitPrice * totalQty, 0) * 100) / 100
+      ? lines.reduce((s: number, l: any) => {
+          const price = l.unitPriceIncludingTax ?? l.execUnitPriceIncludingTax ?? l.unitPriceExcludingTax ?? l.execUnitPriceExcludingTax ?? 0;
+          return s + price * (l.quantity || 0);
+        }, 0)
       : undefined;
     setEditItem({
       ...editItem,
@@ -702,42 +694,36 @@ export default function CompetitiveBiddingPage() {
       winningSupplierLegalPerson: editItem.winningSupplierLegalPerson || (suppliers2[0]?.supplierName ? '' : editItem.winningSupplierLegalPerson),
       items: items as any,
       offlineDetails: offlineDetails as any,
-      contractAmount: totalAmount ?? editItem.contractAmount,
+      contractAmount: totalAmount != null ? r2(totalAmount) : editItem.contractAmount,
     });
   };
 
-  /** 修改一家中标供应商的单价/税率（保留其他家），同步全单 */
+  /** 修改一家中标供应商的税率口径（保留其他家），同步全单；单价不在供应商行维护（在清单明细中填写） */
   const updateWinningSupplierRow = (
     supplierId: string,
-    patch: { unitPrice?: number; taxRate?: number | undefined },
+    patch: { taxRate?: number | undefined },
   ) => {
     if (!editItem) return;
     const current = (editItem.winningSuppliers || []).map((w: any) => ({ ...w }));
     const idx = current.findIndex((w) => w.supplierId === supplierId);
     if (idx < 0) return;
-    if (patch.unitPrice != null) current[idx].unitPrice = patch.unitPrice;
-    if (patch.taxRate !== undefined) current[idx].taxRate = patch.taxRate === null ? undefined : patch.taxRate;
+    // 关键：关闭开关时 patch.taxRate = undefined 也必须生效，必须用 in 判断而不是 != null
+    if ('taxRate' in patch) current[idx].taxRate = patch.taxRate ?? undefined;
     applyUnifiedWinningToEditLocal(current);
   };
 
-  /** 切换一家中标供应商的「是否含税」开关：开 → 默认 13% 税率（可改）；关 → 清空税率（不含税口径） */
+  /** 切换一家中标供应商的「是否含税」开关：开 → 默认 13% 税率（可改，按含税价签）；关 → 清空税率（按不含税价签）。单价不变（在清单明细中填写） */
   const toggleWinningTaxSwitch = (supplierId: string, on: boolean) => {
     if (!editItem) return;
     const w = (editItem.winningSuppliers || []).find((x: any) => x.supplierId === supplierId);
     if (!w) return;
-    if (on) {
-      // 开启含税：当前单价视为不含税价 → 换算成含税价（×1.13），税率默认 13%
-      const inclPrice = Math.round(w.unitPrice * 1.13 * 100) / 100;
-      updateWinningSupplierRow(supplierId, { unitPrice: inclPrice, taxRate: 0.13 });
-    } else {
-      // 关闭含税：当前单价视为含税价 → 换算成不含税价，清空税率
-      const exPrice = Math.round((w.unitPrice / (1 + (w.taxRate ?? 0.13))) * 100) / 100;
-      updateWinningSupplierRow(supplierId, { unitPrice: exPrice, taxRate: undefined });
-    }
+    updateWinningSupplierRow(supplierId, { taxRate: on ? 0.13 : undefined });
   };
 
   const handleComplete = (bidding: Bidding) => {
     const qualifiedQuotes = (bidding.quotes || []).filter(q => q.isQualified);
+    const demand = procurementDemands.find((d) => d.id === bidding.demandId);
+    const within = demand?.procurementType === 'within_framework';
 
     // === 目录内比价：必须有合格报价 ===
     if (isCatalogCompare(bidding.procurementMethod) && qualifiedQuotes.length === 0) {
@@ -745,8 +731,10 @@ export default function CompetitiveBiddingPage() {
       return;
     }
 
-    // 优先用工单顶层 winningSuppliers（需求级多家中标名单，每家独立口径）
-    let unifiedSuppliers = (bidding.winningSuppliers || []) as Array<{ supplierId: string; supplierName: string; unitPrice: number; taxRate?: number }>;
+    // 框架清单内：供应商/税率从框架合同自动带出（不需要手选）；清单外/新增供应商用工单顶层勾选名单
+    let unifiedSuppliers: Array<{ supplierId: string; supplierName: string; taxRate?: number }> = within
+      ? computeUnifiedWinning(bidding, [])
+      : ((bidding.winningSuppliers || []) as any);
 
     if (unifiedSuppliers.length === 0 && isCatalogCompare(bidding.procurementMethod)) {
       // 兜底：如果明细行里有勾选的，取所有明细行里勾选的供应商去重（向下兼容）
@@ -769,63 +757,57 @@ export default function CompetitiveBiddingPage() {
             const idx = (bidding.items || []).indexOf(firstItem);
             const d = q.details?.[idx];
             if (!d) return null;
-            return { supplierId: q.supplierId, supplierName: q.supplierName, unitPrice: d.unitPrice, taxRate: q.taxRate, isOverLimit: !!d.isOverSingleLimit };
+            return { supplierId: q.supplierId, supplierName: q.supplierName, taxRate: q.taxRate, price: d.unitPrice, isOverLimit: !!d.isOverSingleLimit };
           })
           .filter((x): x is any => !!x && !x.isOverLimit);
         if (firstItemQuotes.length > 0) {
-          const lowest = firstItemQuotes.reduce((m, q) => (q.unitPrice < m.unitPrice ? q : m));
-          unifiedSuppliers = [{ supplierId: lowest.supplierId, supplierName: lowest.supplierName, unitPrice: lowest.unitPrice, taxRate: lowest.taxRate ?? 0.13 }];
+          const lowest = firstItemQuotes.reduce((m, q) => (q.price < m.price ? q : m));
+          unifiedSuppliers = [{ supplierId: lowest.supplierId, supplierName: lowest.supplierName, taxRate: lowest.taxRate ?? 0.13 }];
         }
       }
     }
 
-    // 线下流程兜底：一个中标供应商都没有时，不允许完成定标（清单外/新增供应商必须在执行阶段确认单价）
+    // 线下流程兜底：一个中标供应商都没有时，不允许完成定标（清单外/新增供应商必须在执行阶段确认供应商与税率口径）
     if (unifiedSuppliers.length === 0 && !isCatalogCompare(bidding.procurementMethod)) {
-      alert('请先在「中标结果」区选择中标供应商（清单外/新增供应商需在招采执行阶段确认单价与税率）');
+      alert('请先在「中标结果」区选择中标供应商（清单外/新增供应商需在招采执行阶段确认供应商与税率口径）');
       return;
     }
 
-    // 校验每家中标供应商单价已确认
-    if (unifiedSuppliers.some((s) => !s.unitPrice || s.unitPrice <= 0)) {
-      alert('有中标供应商未填写单价，请在中标供应商价格表中补齐后再完成定标');
+    // 校验清单明细单价已填写（单价唯一来源 = 清单明细行）
+    const lines = ((bidding as any).offlineDetails && (bidding as any).offlineDetails.length > 0)
+      ? (bidding as any).offlineDetails
+      : (bidding.items || []);
+    const badLine = lines.find((l: any) => {
+      const price = l.unitPriceIncludingTax ?? l.execUnitPriceIncludingTax ?? l.unitPriceExcludingTax ?? l.execUnitPriceExcludingTax ?? 0;
+      return !(price > 0);
+    });
+    if (badLine) {
+      alert(`清单明细「${badLine.itemName || badLine.productName || ''}」未填写单价，请在清单明细中补齐后再完成定标`);
       return;
     }
 
-    // 每家口径价同步到明细行回显 + 中标金额自动
-    const w0 = unifiedSuppliers[0];
+    // 中标名单同步到明细行回显（单价不在此写回 — 明细行执行价就是唯一价源）+ 中标金额 = Σ明细单价×数量
     const r2 = (v: number) => Math.round(v * 100) / 100;
-    const wEx = w0 ? (w0.taxRate != null ? w0.unitPrice / (1 + w0.taxRate) : w0.unitPrice) : null;
-    const wIncl = w0 && w0.taxRate != null ? w0.unitPrice : null;
     const items = (bidding.items || []).map((it: any) => ({
       ...it,
       winningSuppliers: unifiedSuppliers,
       winningSupplierId: unifiedSuppliers[0]?.supplierId || undefined,
       winningSupplierName: unifiedSuppliers[0]?.supplierName || undefined,
-      ...(isCatalogCompare(bidding.procurementMethod) && wEx != null ? {
-        execUnitPriceExcludingTax: r2(wEx),
-        execUnitPriceIncludingTax: wIncl != null ? r2(wIncl) : r2(wEx),
-        supplierAmountExTax: r2(wEx * (it.quantity || 0)),
-      } : {}),
     }));
-    const offlineDetails = (bidding.offlineDetails || []).map((o: any) => ({
+    const offlineDetails = ((bidding as any).offlineDetails || []).map((o: any) => ({
       ...o,
       winningSuppliers: unifiedSuppliers,
       winningSupplierId: unifiedSuppliers[0]?.supplierId || undefined,
       winningSupplierName: unifiedSuppliers[0]?.supplierName || undefined,
-      ...(!isCatalogCompare(bidding.procurementMethod) && wEx != null ? {
-        unitPriceExcludingTax: r2(wEx),
-        taxRate: w0?.taxRate ?? 0,
-        unitPriceIncludingTax: wIncl != null ? r2(wIncl) : r2(wEx),
-        amountExcludingTax: r2(wEx * (o.quantity || 0)),
-        amountIncludingTax: r2((wIncl != null ? wIncl : wEx) * (o.quantity || 0)),
-      } : {}),
     }));
-    const totalQty = (offlineDetails.length > 0 ? offlineDetails : items).reduce((s, o: any) => s + (o.quantity || 0), 0);
-    const totalAmount = Math.round(unifiedSuppliers.reduce((sum, s) => sum + s.unitPrice * totalQty, 0) * 100) / 100;
+    const totalAmount = r2(lines.reduce((s: number, l: any) => {
+      const price = l.unitPriceIncludingTax ?? l.execUnitPriceIncludingTax ?? l.unitPriceExcludingTax ?? l.execUnitPriceExcludingTax ?? 0;
+      return s + price * (l.quantity || 0);
+    }, 0));
 
     updateBidding?.(bidding.id, {
       status: 'completed',
-      winningSuppliers: unifiedSuppliers,
+      winningSuppliers: unifiedSuppliers as any,
       winningSupplierId: unifiedSuppliers[0]?.supplierId || '',
       winningSupplierName: unifiedSuppliers[0]?.supplierName || '',
       contractAmount: totalAmount,
@@ -1028,16 +1010,24 @@ export default function CompetitiveBiddingPage() {
         if (!editItem.bidOpeningTime) { alert('请填写开标时间！'); return; }
         if (!editItem.judgeMethod?.trim()) { alert('请填写评标办法！'); return; }
       }
-      // 🆕 需求级多家中标校验：清单外/新增供应商需求 → 必须选中标供应商且每家单价已确认（单价税率在招采执行阶段定）
+      // 🆕 需求级多家中标校验：清单外/新增供应商需求 → 必须选中标供应商（税率在中标供应商列表填写，单价在清单明细填写）
       const linkedDemand = procurementDemands.find((d) => d.id === editItem.demandId);
       const needManualWinning = linkedDemand?.procurementType === 'outside_framework' || linkedDemand?.procurementType === 'new_supplier';
-      const winners = (editItem.winningSuppliers || []) as Array<{ unitPrice: number }>;
+      const winners = (editItem.winningSuppliers || []) as Array<{ supplierId: string }>;
       if (needManualWinning && winners.length === 0) {
-        alert('清单外/新增供应商需求：请在「中标结果」区选择中标供应商（单价与税率在招采执行阶段确认）！');
+        alert('清单外/新增供应商需求：请在「中标结果」区选择中标供应商（税率在中标供应商列表填写，单价在清单明细填写）！');
         return;
       }
-      if (winners.some((w) => !w.unitPrice || w.unitPrice <= 0)) {
-        alert('有中标供应商未填写单价，请在「中标结果」区的中标供应商价格表中补齐！');
+      // 校验清单明细单价已填写（单价唯一来源 = 清单明细行）
+      const winLines = ((editItem as any).offlineDetails && (editItem as any).offlineDetails.length > 0)
+        ? (editItem as any).offlineDetails
+        : (editItem.items || []);
+      const badWinLine = winLines.find((l: any) => {
+        const price = l.unitPriceIncludingTax ?? l.execUnitPriceIncludingTax ?? l.unitPriceExcludingTax ?? l.execUnitPriceExcludingTax ?? 0;
+        return !(price > 0);
+      });
+      if (winners.length > 0 && badWinLine) {
+        alert(`清单明细「${badWinLine.itemName || badWinLine.productName || ''}」未填写单价，请在清单明细中补齐！`);
         return;
       }
     }
@@ -1156,23 +1146,32 @@ export default function CompetitiveBiddingPage() {
 
     if (isCatalog) {
       // 目录内比价 → items（CatalogCompareItem）
+      // 🆕 按需求框架清单类型分流：清单内=合同单价/税率从框架合同带出锁定；清单外/新增供应商=单价手填、不显示税率（税率在中标供应商列表填）
+      const within = demand.procurementType === 'within_framework';
       const items: any[] = (demand.details || []).map(d => ({
         productCode: d.productCode,
         productName: d.productName,
         unit: d.unit,
         quantity: d.quantity,
         specification: d.specification,
+        demandDetailId: d.id,
         singlePriceLimit: d.unitPriceIncludingTax || d.unitPriceExcludingTax || 0,
         unitPriceLimitIncludingTax: d.unitPriceIncludingTax || d.unitPriceExcludingTax || 0,
         demandUnitPriceIncludingTax: d.unitPriceIncludingTax,
         demandUnitPriceExcludingTax: d.unitPriceExcludingTax,
         costAuditUnitPriceIncludingTax: d.costAuditUnitPriceIncludingTax,
         costAuditUnitPriceExcludingTax: d.costAuditUnitPriceExcludingTax,
+        // 🆕 框架清单内：税率随需求明细从框架合同带出（锁定，明细即单价唯一来源）；清单外/新增供应商不带税率
+        ...(within
+          ? { taxRate: d.taxRate ?? 0.13, contractNo: d.contractNo, priceLocked: true }
+          : { taxRate: undefined }),
       }));
       setEditItem({ ...editItem, ...basePatch, items, offlineDetails: [] });
     } else {
       // 线下录入类 → offlineDetails
       // 🆕 带预算审定单价 + 招采执行默认值（执行价默认=预算审定，用户可改）
+      // 🆕 框架清单内：税率从需求明细（框架合同）带出锁定；清单外/新增供应商：不带税率，单价在本表手填（唯一价源）
+      const within = demand.procurementType === 'within_framework';
       const offlineDetails: any[] = (demand.details || []).map((d, idx) => {
         const exPrice = d.unitPriceExcludingTax;
         const inPrice = d.unitPriceIncludingTax;
@@ -1182,16 +1181,21 @@ export default function CompetitiveBiddingPage() {
           description: d.specification,
           quantity: d.quantity,
           unit: d.unit,
-          taxRate: 0.13,
+          demandDetailId: d.id,
+          // 🆕 税率按需求框架清单类型分流：清单内锁定合同税率；清单外/新增供应商无税率列
+          ...(within
+            ? { taxRate: d.taxRate ?? 0.13, contractNo: d.contractNo, priceLocked: true }
+            : { taxRate: undefined }),
           // 预算审定（灰底只读，来源于需求）
           demandUnitPriceExcludingTax: exPrice,
           demandUnitPriceIncludingTax: inPrice,
           // 招采执行（可编辑，默认等于预算审定）
           unitPriceExcludingTax: exPrice,
-          unitPriceIncludingTax: inPrice,
+          // 🆕 清单外/新增供应商：明细无税率列（税率在中标供应商列表填写），不带入含税口径
+          unitPriceIncludingTax: within ? inPrice : undefined,
           // 自动算金额
           amountExcludingTax: exPrice != null && d.quantity ? Math.round(exPrice * d.quantity * 100) / 100 : undefined,
-          amountIncludingTax: inPrice != null && d.quantity ? Math.round(inPrice * d.quantity * 100) / 100 : undefined,
+          amountIncludingTax: within && inPrice != null && d.quantity ? Math.round(inPrice * d.quantity * 100) / 100 : undefined,
         };
       });
       setEditItem({ ...editItem, ...basePatch, offlineDetails, items: [] });
@@ -1332,17 +1336,26 @@ export default function CompetitiveBiddingPage() {
     }
     // ===== 含税/税额：仅原有线下方式（询比/竞价/谈判）算 =====
     if (!isFw && !isSimple) {
-      if (row.taxRate == null) row.taxRate = 0.13;
-      const hasUnitEx = row.unitPriceExcludingTax != null && row.unitPriceExcludingTax !== '';
-      const hasUnitIn = row.unitPriceIncludingTax != null && row.unitPriceIncludingTax !== '';
-      if (hasUnitEx && !hasUnitIn) {
-        row.unitPriceIncludingTax = Math.round(row.unitPriceExcludingTax * (1 + row.taxRate) * 100) / 100;
-      } else if (!hasUnitEx && hasUnitIn) {
-        row.unitPriceExcludingTax = Math.round(row.unitPriceIncludingTax / (1 + row.taxRate) * 100) / 100;
-      }
-      if (row.quantity && row.unitPriceExcludingTax != null) {
-        row.amountIncludingTax = Math.round(row.amountExcludingTax! * (1 + row.taxRate) * 100) / 100;
-        row.taxAmount = Math.round(row.amountIncludingTax - (row.amountExcludingTax || 0) * 100) / 100;
+      // 🆕 清单外/新增供应商需求：明细不显示税率（税率在中标供应商列表填写），明细只有不含税口径，不做含税互算
+      if (editWithinFramework) {
+        if (row.taxRate == null) row.taxRate = 0.13;
+        const hasUnitEx = row.unitPriceExcludingTax != null && row.unitPriceExcludingTax !== '';
+        const hasUnitIn = row.unitPriceIncludingTax != null && row.unitPriceIncludingTax !== '';
+        if (hasUnitEx && !hasUnitIn) {
+          row.unitPriceIncludingTax = Math.round(row.unitPriceExcludingTax * (1 + row.taxRate) * 100) / 100;
+        } else if (!hasUnitEx && hasUnitIn) {
+          row.unitPriceExcludingTax = Math.round(row.unitPriceIncludingTax / (1 + row.taxRate) * 100) / 100;
+        }
+        if (row.quantity && row.unitPriceExcludingTax != null) {
+          row.amountIncludingTax = Math.round(row.amountExcludingTax! * (1 + row.taxRate) * 100) / 100;
+          row.taxAmount = Math.round(row.amountIncludingTax - (row.amountExcludingTax || 0) * 100) / 100;
+        }
+      } else {
+        // 清单外/新增供应商：税率由中标供应商确定，明细含税口径跟随签约时换算（此处置空，避免残留预算含税值）
+        row.unitPriceIncludingTax = undefined;
+        row.amountIncludingTax = undefined;
+        row.taxAmount = undefined;
+        row.taxRate = undefined;
       }
     }
     // ===== 框架协议：供应商不含税金额自动算 =====
@@ -1606,11 +1619,11 @@ export default function CompetitiveBiddingPage() {
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-700 text-[12px] font-medium">
                     ✅ {w.supplierName}
                     <span className="text-[10.5px] text-slate-500 font-normal">
-                      {w.taxRate != null ? `含税 ¥${Number(w.unitPrice).toFixed(2)}（${(w.taxRate * 100).toFixed(0)}%）` : `不含税 ¥${Number(w.unitPrice).toFixed(2)}`}
+                      {w.taxRate != null ? `按含税价签（${(w.taxRate * 100).toFixed(0)}%）` : '按不含税价签'}
                     </span>
                   </span>
                 ))}
-                <span className="text-[11px] text-slate-400 ml-auto">单价与税率请回主弹窗「中标结果」区维护，此处只读回显</span>
+                <span className="text-[11px] text-slate-400 ml-auto">单价在清单明细中填写；税率口径请回主弹窗「中标结果」区维护，此处只读回显</span>
               </div>
             )}
 
@@ -1628,6 +1641,7 @@ export default function CompetitiveBiddingPage() {
                             <th className="px-2 py-2 text-left w-10 text-[12px] text-slate-600 font-semibold">#</th>
                             <th className="px-2 py-2 text-left w-24 text-[12px] text-slate-600 font-semibold">项目概况/物料名称</th>
                             <th className="px-2 py-2 text-left w-20 text-[12px] text-slate-600 font-semibold">合同费率(元/月)</th>
+                            {editWithinFramework && <th className="px-2 py-2 text-left w-14 text-[12px] text-slate-600 font-semibold">税率（合同）</th>}
                             <th className="px-2 py-2 text-left w-20 text-[12px] text-slate-600 font-semibold">不含税预算审定单价</th>
                             <th className="px-2 py-2 text-left w-20 text-[12px] text-indigo-600 font-semibold">不含税招采执行单价 *</th>
                             <th className="px-2 py-2 text-left w-20 text-[12px] text-slate-600 font-semibold">单价说明</th>
@@ -1697,6 +1711,14 @@ export default function CompetitiveBiddingPage() {
                                     value={item.contractRatePerMonth ?? ''}
                                     onChange={(e) => updateItem(idx, { contractRatePerMonth: Number(e.target.value) })} />
                                 </td>
+                                {/* 🆕 框架清单内：税率随需求明细从框架合同带出（锁定只读）；清单外/新增供应商不显示税率列 */}
+                                {editWithinFramework && (
+                                  <td className="px-2 py-2">
+                                    <div className="h-7 px-2 py-1 border border-slate-200 rounded text-[12px] bg-slate-50 text-slate-500 leading-6 text-left">
+                                      {`${(((item as any).taxRate ?? 0.13) * 100).toFixed(0)}%`}
+                                    </div>
+                                  </td>
+                                )}
                                 {/* 🆕 预算审定单价（只读灰底，来源于需求侧自动带） */}
                                 <td className="px-2 py-2">
                                   <div className="h-7 px-2 py-1 border border-slate-200 rounded text-[12px] bg-slate-50 text-slate-500 leading-6 text-right">
@@ -1869,7 +1891,7 @@ export default function CompetitiveBiddingPage() {
                         </tbody>
                         <tfoot>
                           <tr className="bg-gradient-to-r from-amber-50 to-orange-50/30 border-t border-slate-200">
-                            <td colSpan={6} className="px-2 py-2 text-right text-slate-600 font-semibold text-[12px]">不含税金额合计：</td>
+                            <td colSpan={editWithinFramework ? 7 : 6} className="px-2 py-2 text-right text-slate-600 font-semibold text-[12px]">不含税金额合计：</td>
                             <td className="px-2 py-2 text-indigo-600 font-bold text-[12px]">
                               ¥{(editItem.items?.reduce((s, i) => s + (i.supplierAmountExTax || 0), 0) || 0).toLocaleString()}
                             </td>
@@ -1883,9 +1905,9 @@ export default function CompetitiveBiddingPage() {
 
                 const commonInput = 'w-full h-8 px-2.5 border border-slate-200 rounded-md text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-400 transition-all';
 
-                // 🆕 已定标锁定：中标供应商存在时，线下明细价格/税率列只读回显（价源 = 主弹窗中标供应商价格表）
-                const winner0 = (editItem.winningSuppliers || [])[0] as any || null;
-                const priceLocked = !!winner0;
+                // 🆕 定标锁定规则（新模型）：框架清单内需求 → 明细单价/税率锁定合同值（供应商/税率从框架合同自动带出，不手选）；
+                // 清单外/新增供应商 → 单价始终在本表手填（唯一价源），税率/含税列隐藏（税率在中标供应商列表填写）
+                const withinLock = editWithinFramework;
 
                 // ===== 直接采购 / 电子商城采购 简化表格（双价格列；🆕 供应商列已删除 — 中标供应商整单统一选） =====
                 if (isDirectOrMall(editItem.procurementMethod)) {
@@ -1983,6 +2005,7 @@ export default function CompetitiveBiddingPage() {
                 }
 
                 // ===== 询比 / 竞价 / 谈判 / 招标 完整表格（双价格列：预算审定 + 招采执行；🆕 供应商列已删除 — 中标供应商整单统一选） =====
+                // 🆕 税率/含税列仅在框架清单内需求显示（合同自动带出锁定）；清单外/新增供应商 → 税率在中标供应商列表填写，明细只有不含税口径
                 return (
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse">
@@ -1992,12 +2015,12 @@ export default function CompetitiveBiddingPage() {
                           <th className="px-3 py-2.5 text-left text-[13px] text-slate-600 font-semibold">项目/物料名称 <span className="text-rose-500">*</span></th>
                           <th className="px-3 py-2.5 text-left w-20 text-[13px] text-slate-600 font-semibold">数量</th>
                           <th className="px-3 py-2.5 text-left w-16 text-[13px] text-slate-600 font-semibold">单位</th>
-                          <th className="px-3 py-2.5 text-left w-20 text-[13px] text-slate-600 font-semibold">税率</th>
+                          {withinLock && <th className="px-3 py-2.5 text-left w-20 text-[13px] text-slate-600 font-semibold">税率（合同）</th>}
                           <th className="px-3 py-2.5 text-left w-24 text-[13px] text-slate-600 font-semibold">不含税预算审定单价</th>
                           <th className="px-3 py-2.5 text-left w-28 text-[13px] text-indigo-600 font-semibold">不含税招采执行单价 *</th>
-                          <th className="px-3 py-2.5 text-left w-24 text-[13px] text-indigo-600 font-semibold">含税单价(自动)</th>
+                          {withinLock && <th className="px-3 py-2.5 text-left w-24 text-[13px] text-indigo-600 font-semibold">含税单价(自动)</th>}
                           <th className="px-3 py-2.5 text-left w-24 text-[13px] text-slate-600 font-semibold">不含税金额</th>
-                          <th className="px-3 py-2.5 text-left w-24 text-[13px] text-purple-600 font-semibold">含税金额</th>
+                          {withinLock && <th className="px-3 py-2.5 text-left w-24 text-[13px] text-purple-600 font-semibold">含税金额</th>}
                           <th className="px-3 py-2.5 text-left w-28 text-[13px] text-slate-600 font-semibold">单价备注</th>
                           <th className="px-3 py-2.5 text-center w-16 text-[13px] text-slate-600 font-semibold">操作</th>
                         </tr>
@@ -2023,24 +2046,14 @@ export default function CompetitiveBiddingPage() {
                                 <input className={commonInput} value={row.unit}
                                   onChange={(e) => updateOfflineItem(idx, { unit: e.target.value })} />
                               </td>
-                              <td className="px-3 py-2.5">
-                                {priceLocked ? (
-                                  /* 🆕 已定标：税率只读回显（价源 = 主弹窗中标供应商价格表） */
-                                  <div className={`h-8 px-2.5 py-1.5 rounded-md text-[13px] leading-5 text-left border ${(winner0 as any)?.taxRate != null && isOverBudget ? 'border-rose-300 bg-rose-50 text-rose-600' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
-                                    {(winner0 as any)?.taxRate != null ? `${((winner0 as any).taxRate * 100).toFixed(0)}%` : '不含税签'}
+                              {withinLock && (
+                                <td className="px-3 py-2.5">
+                                  {/* 🆕 框架清单内：税率随需求明细从框架合同带出（锁定只读） */}
+                                  <div className={`h-8 px-2.5 py-1.5 rounded-md text-[13px] leading-5 text-left border ${isOverBudget ? 'border-rose-300 bg-rose-50 text-rose-600' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
+                                    {`${(((row as any).taxRate ?? 0.13) * 100).toFixed(0)}%`}
                                   </div>
-                                ) : (
-                                  <select className={commonInput + ' cursor-pointer'}
-                                    value={row.taxRate ?? 0.13}
-                                    onChange={(e) => updateOfflineItem(idx, { taxRate: Number(e.target.value) })}>
-                                    <option value={0.13}>13%</option>
-                                    <option value={0.09}>9%</option>
-                                    <option value={0.06}>6%</option>
-                                    <option value={0.03}>3%</option>
-                                    <option value={0}>0%</option>
-                                  </select>
-                                )}
-                              </td>
+                                </td>
+                              )}
                               {/* 预算审定单价（灰底只读） */}
                               <td className="px-3 py-2.5">
                                 <div className={`h-8 px-2.5 py-1.5 rounded-md text-[13px] leading-5 text-right border ${isOverBudget ? 'border-rose-300 bg-rose-50 text-rose-600' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
@@ -2049,9 +2062,9 @@ export default function CompetitiveBiddingPage() {
                                     : <span className="text-slate-300">—</span>}
                                 </div>
                               </td>
-                              {/* 招采执行单价（🆕 已定标只读回显中标口径价；未定标可手填） */}
+                              {/* 招采执行单价（🆕 框架清单内锁定合同单价只读；清单外/新增供应商始终可手填 — 单价唯一来源=清单明细） */}
                               <td className="px-3 py-2.5">
-                                {priceLocked ? (
+                                {withinLock ? (
                                   <div className={`h-8 px-2.5 py-1.5 rounded-md text-[13px] leading-5 text-right border font-semibold ${isOverBudget ? 'border-rose-300 bg-rose-50 text-rose-600' : 'border-indigo-200 bg-indigo-50/60 text-indigo-700'}`}>
                                     {execPrice != null ? `¥${execPrice.toFixed(2)}` : '—'}
                                   </div>
@@ -2063,16 +2076,20 @@ export default function CompetitiveBiddingPage() {
                                     onChange={(e) => updateOfflineItem(idx, { unitPriceExcludingTax: Number(e.target.value) })} />
                                 )}
                               </td>
-                              <td className={`px-3 py-2.5 font-semibold text-[13px] ${isOverBudget ? 'text-rose-600' : 'text-indigo-600'}`}>
-                                ¥{(row.unitPriceIncludingTax ?? 0).toLocaleString()}
-                                {isOverBudget && <span className="ml-1 text-[11px] text-rose-500 font-normal">⚠超预算</span>}
-                              </td>
+                              {withinLock && (
+                                <td className={`px-3 py-2.5 font-semibold text-[13px] ${isOverBudget ? 'text-rose-600' : 'text-indigo-600'}`}>
+                                  ¥{(row.unitPriceIncludingTax ?? 0).toLocaleString()}
+                                  {isOverBudget && <span className="ml-1 text-[11px] text-rose-500 font-normal">⚠超预算</span>}
+                                </td>
+                              )}
                               <td className={`px-3 py-2.5 text-[13px] ${isOverBudget ? 'text-rose-500' : 'text-slate-700'}`}>
                                 ¥{(row.amountExcludingTax ?? 0).toLocaleString()}
                               </td>
-                              <td className={`px-3 py-2.5 font-semibold text-[13px] ${isOverBudget ? 'text-rose-600' : 'text-purple-600'}`}>
-                                ¥{(row.amountIncludingTax ?? 0).toLocaleString()}
-                              </td>
+                              {withinLock && (
+                                <td className={`px-3 py-2.5 font-semibold text-[13px] ${isOverBudget ? 'text-rose-600' : 'text-purple-600'}`}>
+                                  ¥{(row.amountIncludingTax ?? 0).toLocaleString()}
+                                </td>
+                              )}
                               <td className="px-3 py-2.5">
                                 <input className={commonInput}
                                   value={row.priceRemark || ''}
@@ -2094,10 +2111,10 @@ export default function CompetitiveBiddingPage() {
                       </tbody>
                       <tfoot>
                         <tr className="bg-gradient-to-r from-slate-100 to-indigo-50/40 border-t border-slate-200">
-                          <td colSpan={9} className="px-3 py-2.5 text-right text-slate-600 font-semibold text-[13px]">合计：</td>
+                          <td colSpan={withinLock ? 9 : 8} className="px-3 py-2.5 text-right text-slate-600 font-semibold text-[13px]">合计：</td>
                           <td className="px-3 py-2.5 text-slate-700 font-semibold text-[13px]">¥{offlineTotals.ex.toLocaleString()}</td>
-                          <td className="px-3 py-2.5 text-purple-700 font-bold text-[13px]">¥{offlineTotals.in.toLocaleString()}</td>
-                          <td colSpan={2}></td>
+                          {withinLock && <td className="px-3 py-2.5 text-purple-700 font-bold text-[13px]">¥{offlineTotals.in.toLocaleString()}</td>}
+                          <td colSpan={withinLock ? 2 : 0}></td>
                         </tr>
                       </tfoot>
                     </table>
@@ -2111,7 +2128,9 @@ export default function CompetitiveBiddingPage() {
               <span className="text-xs text-slate-500">
                 {isCatalogMode
                   ? `条目上限合计：¥${itemsTotalLimit.toLocaleString()} · 不含税金额合计：¥${(editItem.items?.reduce((s, i) => s + (i.supplierAmountExTax || 0), 0) || 0).toLocaleString()}`
-                  : `不含税合计：¥${offlineTotals.ex.toLocaleString()} · 含税合计：¥${offlineTotals.in.toLocaleString()} · 税额：¥${offlineTotals.tax.toLocaleString()}`}
+                  : editWithinFramework
+                    ? `不含税合计：¥${offlineTotals.ex.toLocaleString()} · 含税合计：¥${offlineTotals.in.toLocaleString()} · 税额：¥${offlineTotals.tax.toLocaleString()}（税率从框架合同带出锁定）`
+                    : `不含税合计：¥${offlineTotals.ex.toLocaleString()}（清单外/新增供应商：明细无税率，税率在中标供应商列表填写，含税口径在合同签约时换算）`}
               </span>
               <div className="flex items-center gap-1 flex-wrap">
                 <span className="text-xs text-slate-400 mr-1">每页 {DETAIL_PAGE_SIZE} 条 · 第 {detailCurPage} / {detailPageCount} 页</span>
@@ -2414,7 +2433,9 @@ export default function CompetitiveBiddingPage() {
                       <span className="ml-1.5 text-xs text-slate-400 font-normal">
                         （{editItem.offlineDetails?.length || 0} 项）· {isDirectOrMall(editItem.procurementMethod)
                           ? '填写不含税单价，自动计算不含税金额（无税率/含税列）'
-                          : '填写不含税单价和税率，含税自动计算'}
+                          : editWithinFramework
+                            ? '填写不含税单价和税率，含税自动计算（税率从框架合同带出锁定）'
+                            : '填写不含税单价（唯一价源），税率在中标供应商列表填写，明细无税率/含税列'}
                       </span>
                     </span>
                   </div>
@@ -2985,18 +3006,18 @@ export default function CompetitiveBiddingPage() {
             </div>
             )}
 
-            {/* ============ 中标结果（需求级多家中标 · 每家独立单价与税率口径） ============ */}
+            {/* ============ 中标结果（需求级多家中标 · 单价统一在清单明细填写，供应商差异只在税率口径） ============ */}
             {(isOfflineExecution(editItem.procurementMethod) || isCatalogCompare(editItem.procurementMethod)) && (
             <div className="space-y-3 pt-3 border-t border-slate-200">
               <div className="text-sm font-semibold text-indigo-700 flex items-center gap-2">
-                <span>🏆</span> 中标结果（需求级多家中标 · 每家独立单价与税率）
+                <span>🏆</span> 中标结果（需求级多家中标 · 单价在清单明细填写，供应商差异只在税率口径）
                 <span className="text-xs text-slate-400 font-normal">填了税率 = 按含税价签合同；没填税率 = 按不含税价签合同（合同签约时自动取口径）</span>
               </div>
 
-              {/* 目录内比价专属：参与报价供应商统一勾选（价格自动锁定最低合格报价） */}
-              {isCatalogCompare(editItem.procurementMethod) && (editItem.quotes || []).length > 0 && (
+              {/* 目录内比价专属：参与报价供应商统一勾选（单价在清单明细填写，税率在中标供应商列表确认） */}
+              {isCatalogCompare(editItem.procurementMethod) && !editWithinFramework && (editItem.quotes || []).length > 0 && (
                 <div className="border border-indigo-100 rounded-lg bg-gradient-to-r from-indigo-50/70 to-purple-50/40 px-3 py-2.5">
-                  <div className="text-xs text-indigo-700 font-medium mb-1.5">参与报价供应商（勾选 = 中标，价格自动锁定为最低合格报价，含报价税率）</div>
+                  <div className="text-xs text-indigo-700 font-medium mb-1.5">参与报价供应商（勾选 = 中标；单价在清单明细中填写执行价，税率在下方中标供应商列表确认）</div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                     {(editItem.quotes || []).map((q) => {
                       const checked = (editItem.winningSuppliers || []).some((s: any) => s.supplierId === q.supplierId);
@@ -3030,53 +3051,57 @@ export default function CompetitiveBiddingPage() {
                 </div>
               )}
 
-              {/* 中标供应商价格表：每家一行（单价 + 是否含税开关 + 税率），口径自动换算 */}
-              {(editItem.winningSuppliers || []).length > 0 ? (
+              {/* 框架清单内：供应商/税率从框架合同自动带出锁定（有合同，不需要再确定供应商与价格与税率） */}
+              {editWithinFramework ? (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-3 space-y-2">
+                  <div className="text-[12.5px] font-semibold text-emerald-700">
+                    🔒 框架清单内需求：中标供应商与税率从框架合同自动带出（已有合同，无需再确定供应商、价格与税率）
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(editItem.winningSuppliers || []).map((w: any) => (
+                      <span key={w.supplierId}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-emerald-300 text-emerald-700 text-[12px] font-medium">
+                        ✅ {w.supplierName}
+                        <span className="text-[10.5px] text-slate-500 font-normal">
+                          {w.taxRate != null ? `按含税价签（${(w.taxRate * 100).toFixed(0)}%）` : '按不含税价签'}
+                        </span>
+                      </span>
+                    ))}
+                    {(editItem.winningSuppliers || []).length === 0 && (
+                      <span className="text-[12px] text-slate-400">中标供应商将在「完成定标」时从框架合同自动带出，无需手动选择</span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-emerald-600/80">单价/税率已在清单明细中锁定合同值；合同金额 = Σ 明细合同单价 × 数量</div>
+                </div>
+              ) : (editItem.winningSuppliers || []).length > 0 ? (
                 <div className="rounded-lg border border-slate-200 overflow-hidden">
                   <table className="w-full text-[12.5px] border-collapse">
                     <thead className="bg-indigo-50 text-indigo-700">
                       <tr>
                         <th className="px-2.5 py-2 text-left">中标供应商</th>
-                        <th className="px-2.5 py-2 text-left w-32">单价（元）</th>
                         <th className="px-2.5 py-2 text-center w-20">是否含税</th>
                         <th className="px-2.5 py-2 text-left w-36">税率</th>
-                        <th className="px-2.5 py-2 text-right w-28">不含税单价（自动）</th>
-                        <th className="px-2.5 py-2 text-right w-28">含税单价（自动）</th>
                         <th className="px-2.5 py-2 text-center w-14">操作</th>
                       </tr>
                     </thead>
                     <tbody>
                       {(editItem.winningSuppliers || []).map((w: any) => {
-                        const isCatalog = isCatalogCompare(editItem.procurementMethod);
                         const incl = w.taxRate != null;
-                        const exPrice = incl ? w.unitPrice / (1 + w.taxRate) : w.unitPrice;
-                        // 预算校验：清单明细的不含税预算审定价最小值
-                        const detailList = (editItem.offlineDetails?.length ? editItem.offlineDetails : editItem.items) as any[] || [];
-                        const budgets = detailList.map((o) => o.demandUnitPriceExcludingTax).filter((v) => v != null && v > 0);
-                        const minBudget = budgets.length > 0 ? Math.min(...budgets) : null;
-                        const overBudget = minBudget != null && exPrice > minBudget;
                         return (
                           <tr key={w.supplierId} className="border-t border-slate-100 hover:bg-indigo-50/20">
                             <td className="px-2.5 py-2 font-medium text-slate-800">{w.supplierName}</td>
-                            <td className="px-2.5 py-2">
-                              <input type="number" step="0.01" min={0} disabled={isCatalog}
-                                className={`w-full h-8 px-2 border rounded text-[12.5px] ${overBudget ? 'border-rose-400 bg-rose-50 text-rose-700' : 'border-slate-200'} disabled:bg-slate-50 disabled:text-slate-500`}
-                                value={w.unitPrice ?? ''}
-                                onChange={(e) => updateWinningSupplierRow(w.supplierId, { unitPrice: e.target.value === '' ? 0 : Number(e.target.value) })} />
-                              {overBudget && <div className="text-[10.5px] text-rose-500 mt-0.5">⚠ 超预算审定 ¥{minBudget?.toFixed(2)}</div>}
-                            </td>
                             <td className="px-2.5 py-2 text-center">
-                              <button type="button" disabled={isCatalog}
+                              <button type="button"
                                 onClick={() => toggleWinningTaxSwitch(w.supplierId, !incl)}
-                                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${incl ? 'bg-indigo-500' : 'bg-slate-300'} disabled:opacity-50`}
+                                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${incl ? 'bg-indigo-500' : 'bg-slate-300'}`}
                                 title={incl ? '按含税价签合同（点击切换为不含税）' : '按不含税价签合同（开启后才能填税率）'}>
                                 <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${incl ? 'translate-x-[19px]' : 'translate-x-[3px]'}`} />
                               </button>
                             </td>
                             <td className="px-2.5 py-2">
                               {incl ? (
-                                <select disabled={isCatalog}
-                                  className="w-full h-8 px-1.5 border border-slate-200 rounded text-[12.5px] bg-white disabled:bg-slate-50"
+                                <select
+                                  className="w-full h-8 px-1.5 border border-slate-200 rounded text-[12.5px] bg-white"
                                   value={String(w.taxRate)}
                                   onChange={(e) => updateWinningSupplierRow(w.supplierId, { taxRate: Number(e.target.value) })}>
                                   <option value="0.13">13%</option>
@@ -3089,8 +3114,6 @@ export default function CompetitiveBiddingPage() {
                                 <span className="text-[11px] text-slate-400">未填税率 → 按不含税价签</span>
                               )}
                             </td>
-                            <td className="px-2.5 py-2 text-right text-slate-700">¥{exPrice.toFixed(2)}</td>
-                            <td className="px-2.5 py-2 text-right text-slate-700">{incl ? `¥${w.unitPrice.toFixed(2)}` : <span className="text-slate-300">—</span>}</td>
                             <td className="px-2.5 py-2 text-center">
                               <button type="button"
                                 onClick={() => applyUnifiedWinningToEditLocal((editItem.winningSuppliers || []).filter((x: any) => x.supplierId !== w.supplierId))}
@@ -3102,7 +3125,7 @@ export default function CompetitiveBiddingPage() {
                     </tbody>
                   </table>
                   <div className="bg-indigo-50/50 border-t border-indigo-100 px-2.5 py-1.5 text-[11px] text-indigo-700">
-                    💰 中标/合同金额自动 = Σ 每家口径单价 × 清单合计数量；清单外/新增供应商需求：单价在此必填确认
+                    💰 单价在清单明细中填写（所有中标供应商共用明细单价）；合同金额 = Σ 明细单价 × 数量（每家相同）；填了税率 = 按含税价签，没填 = 按不含税价签
                   </div>
                 </div>
               ) : (
@@ -3111,8 +3134,8 @@ export default function CompetitiveBiddingPage() {
                 </div>
               )}
 
-              {/* 线下流程：选择/清空中标供应商（目录内比价用上方报价勾选） */}
-              {isOfflineExecution(editItem.procurementMethod) && (
+              {/* 线下流程：选择/清空中标供应商（目录内比价用上方报价勾选；框架清单内自动带出，不手选） */}
+              {isOfflineExecution(editItem.procurementMethod) && !editWithinFramework && (
                 <div className="flex gap-2">
                   <DefaultButton onClick={() => setEditWinningPickerOpen(true)}>
                     🔍 选择中标供应商（从档案搜选，可多选）

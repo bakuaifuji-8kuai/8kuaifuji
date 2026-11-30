@@ -6012,7 +6012,11 @@ export function build1125Demo() {
     // 每条需求 2 条明细（物料池轮换，不与自身重复）
     const itemA = catalog[(i - 1) % catalog.length];
     const itemB = catalog[(i + 3) % catalog.length];
-    // 中标模式轮换：偶数序号明细A=两家多中标、奇数=单中标；明细B 相反 → 覆盖单/多中标各场景
+    // 🆕 框架清单类型：奇数序号=框架清单内（供应商/税率/单价从框架合同自动带出锁定，不手选）；
+    // 偶数=框架合同清单外（多家中标，税率在中标供应商列表填写，单价在清单明细共用）
+    const within = i % 2 === 1;
+    const fwNo = `HT-FW-20261125${seq}`;
+    // 清单外需求的中标模式轮换：明细A=两家多中标/单中标；明细B 相反 → 覆盖单/多中标各场景
     const dualA = i % 2 === 0;
     const dualB = i % 3 !== 0;
     const winnersA: Array<{ k: SupKey; sup: typeof supA }> = dualA
@@ -6022,19 +6026,25 @@ export function build1125Demo() {
       ? [{ k: 'c', sup: supC }, { k: 'a', sup: supA }]
       : [{ k: 'c', sup: supC }];
 
-    const details = [itemA, itemB].map((it, idx) => ({
-      id: `DD-1125${seq}-${idx + 1}`,
-      demandId,
-      productCode: it.code,
-      productName: it.name,
-      unit: it.unit,
-      quantity: it.qty,
-      unitPriceExcludingTax: toEx(it.budget),
-      unitPriceIncludingTax: it.budget,
-      taxRate: TAX,
-      amountExcludingTax: Math.round(toEx(it.budget) * it.qty),
-      amountIncludingTax: it.budget * it.qty,
-    }));
+    const details = [itemA, itemB].map((it, idx) => {
+      // 🆕 清单内：需求明细锁定框架合同单价/税率/合同编号（招采执行自动带出）；清单外：预算审定单价
+      const p = within ? it.price.a : it.budget;
+      return {
+        id: `DD-1125${seq}-${idx + 1}`,
+        demandId,
+        productCode: it.code,
+        productName: it.name,
+        unit: it.unit,
+        quantity: it.qty,
+        unitPriceExcludingTax: toEx(p),
+        unitPriceIncludingTax: p,
+        taxRate: TAX,
+        amountExcludingTax: Math.round(toEx(p) * it.qty),
+        amountIncludingTax: p * it.qty,
+        // 🆕 框架清单内：明细关联框架合同（编号用于招采执行反查供应商/税率）；清单外无合同列
+        ...(within ? { contractNo: fwNo, isContractItem: true } : {}),
+      };
+    });
 
     demands.push({
       id: demandId,
@@ -6042,7 +6052,7 @@ export function build1125Demo() {
       demandType: 'service_non_engineering',
       businessCategory: 'non_engineering',
       subType: 'goods',
-      procurementType: 'within_framework',
+      procurementType: within ? 'within_framework' : 'outside_framework',
       procurementMode: 'application_form',
       applicant: '测试用户',
       applicantDept: '工程部',
@@ -6062,30 +6072,23 @@ export function build1125Demo() {
       details,
     });
 
-    // ===== 工单：目录内比价，需求级多家中标（每家独立签约口径）+ 3 家全量报价 =====
-    // 🆕 中标价基准 = 该需求全部中标供应商的最低含税报价；每家按各自签约口径换算出签约口径单价：
-    //    湘展(supA)=按含税价签(税率13%) / 声光(supB)=按不含税价签(未填税率) / 视联(supC)=按含税价签(税率9%)
-    const inclRefPrice = Math.min(
-      ...[...winnersA.map((w) => itemA.price[w.k]), ...winnersB.map((w) => itemB.price[w.k])],
-    );
-    const WINNER_CALIBER: Record<SupKey, { taxRate: number | undefined; priceOf: (inclRef: number) => number }> = {
-      a: { taxRate: TAX, priceOf: (p) => p },
-      b: { taxRate: undefined, priceOf: (p) => toEx(p) },
-      c: { taxRate: 0.09, priceOf: (p) => p },
-    };
-    const toWinner = (w: { k: SupKey; sup: typeof supA }) => ({
-      supplierId: w.sup.id,
-      supplierName: w.sup.name,
-      unitPrice: WINNER_CALIBER[w.k].priceOf(inclRefPrice),
-      taxRate: WINNER_CALIBER[w.k].taxRate,
+    // ===== 工单：目录内比价 + 需求级中标名单 + 3 家全量报价 =====
+    // 🆕 新定标模型：单价唯一来源 = 清单明细行（每条明细一个执行价，所有中标供应商共用），供应商差异只在税率口径
+    //    税率口径：湘展(supA)=按含税价签(税率13%) / 声光(supB)=按不含税价签(未填税率) / 视联(supC)=按含税价签(税率9%)
+    //    清单内：执行价=框架合同单价（锁定）；清单外：执行价=中标供应商最低含税报价（共用）
+    const allWinnerKeys = [...new Map([...winnersA, ...winnersB].map((w) => [w.sup.id, w])).values()].map((w) => w.k);
+    const winnerKeys: SupKey[] = within ? ['a'] : allWinnerKeys;
+    const CALIBER: Record<SupKey, number | undefined> = { a: TAX, b: undefined, c: 0.09 };
+    const toWinner = (k: SupKey) => ({
+      supplierId: supRef[k].id,
+      supplierName: supRef[k].name,
+      taxRate: CALIBER[k],
       confirmedAt: '2026-11-24T10:00:00Z',
     });
-
-    // 🆕 需求级中标名单（明细A+B 去重合并），每家独立口径价
-    const allWinnerSups = [...new Map([...winnersA, ...winnersB].map((w) => [w.sup.id, w])).values()];
-    const topWinners = allWinnerSups.map(toWinner);
+    const topWinners = winnerKeys.map(toWinner);
     const w0 = topWinners[0];
-    const w0Ex = w0.taxRate != null ? Math.round((w0.unitPrice / (1 + w0.taxRate)) * 100) / 100 : w0.unitPrice;
+    // 🆕 明细执行价（含税，唯一价源）：清单内=框架合同单价；清单外=中标供应商最低含税报价（共用）
+    const execIncl = (it: (typeof catalog)[number]) => (within ? it.price.a : Math.min(...winnerKeys.map((k) => it.price[k])));
 
     const buildLine = (it: (typeof catalog)[number], idx: number) => ({
       productCode: it.code,
@@ -6099,18 +6102,21 @@ export function build1125Demo() {
       demandDetailId: `DD-1125${seq}-${idx}`,
       winningSupplierId: w0.supplierId,
       winningSupplierName: w0.supplierName,
-      // 🆕 需求级中标名单（每家独立口径）铺到每条明细行，清单明细弹窗只读回显
+      // 🆕 需求级中标名单（只有供应商+税率口径，无单价 — 单价在明细行）铺到每条明细行，清单明细弹窗只读回显
       winningSuppliers: topWinners,
-      // 明细行执行价回显 = 第一家中标供应商口径价换算（与招采执行保存逻辑一致）
-      execUnitPriceIncludingTax: w0.taxRate != null ? w0.unitPrice : w0Ex,
-      execUnitPriceExcludingTax: w0Ex,
-      supplierAmountExTax: Math.round(w0Ex * it.qty * 100) / 100,
+      // 🆕 明细行执行价（唯一价源）：清单内=框架合同单价锁定；清单外=最低含税报价（所有中标供应商共用）
+      execUnitPriceIncludingTax: execIncl(it),
+      execUnitPriceExcludingTax: toEx(execIncl(it)),
+      supplierAmountExTax: Math.round(toEx(execIncl(it)) * it.qty * 100) / 100,
+      // 🆕 框架清单内：税率/合同号随需求明细从框架合同带出（priceLocked 锁定）；清单外：无税率（税率在中标供应商列表填写）
+      ...(within ? { taxRate: TAX, contractNo: fwNo, priceLocked: true } : { taxRate: undefined }),
       isCatalogCompare: true,
       rowNo: idx,
     });
     const lines = [buildLine(itemA, 1), buildLine(itemB, 2)];
 
-    const totalInc = inclRefPrice * (itemA.qty + itemB.qty);
+    // 🆕 中标/合同金额 = Σ 明细执行单价 × 数量（明细单价共用，每家中标供应商金额相同）
+    const totalInc = Math.round(lines.reduce((s, l) => s + (l.execUnitPriceIncludingTax || 0) * l.quantity, 0) * 100) / 100;
 
     biddings.push({
       id: biddingId,
@@ -6126,12 +6132,12 @@ export function build1125Demo() {
       creator: '测试用户',
       createTime: '2026-11-22',
       inviteSupplierIds: supAll.map((s) => s.id),
-      // 🆕 需求级中标名单顶层字段（每家独立签约口径）
+      // 🆕 需求级中标名单顶层字段（只有供应商+税率口径，无单价 — 单价在清单明细）
       winningSuppliers: topWinners,
       winningSupplierId: w0.supplierId,
       winningSupplierName: w0.supplierName,
-      // 🆕 中标金额 = Σ 每家中标供应商口径单价 × 需求总数量（与招采执行完成定标逻辑一致）
-      contractAmount: Math.round(topWinners.reduce((s, w) => s + w.unitPrice * (itemA.qty + itemB.qty), 0) * 100) / 100,
+      // 🆕 中标金额 = Σ 明细执行单价 × 数量（明细单价共用，每家中标供应商金额相同）
+      contractAmount: totalInc,
       items: lines,
       quotes: (['a', 'b', 'c'] as SupKey[]).map((k, qi) => {
         const s = supRef[k];
@@ -6158,23 +6164,32 @@ export function build1125Demo() {
       }),
     });
 
-    // ===== 合同：一份需求多家中标 → 每家中标供应商按各自签约口径各签一份合同 =====
+    // ===== 合同：需求级中标名单 → 每家中标供应商按各自签约口径各签一份合同 =====
     // 🆕 合同口径自动取自招采执行定标（中标供应商填了税率=按含税价签；没填=按不含税价签），页面内不可手改
-    // 演示占用/可签：i=1 签 2 家、i=2 签 1 家、i=3 全签、i=4 签 2 家、i=5 签 1 家 → i=1/2/4/5 剩余中标供应商供手动演示新建合同
-    const SIGN_PLAN: Partial<Record<number, SupKey[]>> = { 1: ['b', 'c'], 2: ['a'], 3: ['b', 'c'], 4: ['a', 'b'], 5: ['c'] };
+    // 🆕 合同单价 = 清单明细执行价（唯一价源，共用）：含税签 → 不含税单价 = 明细执行价 / (1 + 税率)；不含税签 → 明细执行价原值口径
+    // 演示占用/可签：i=1/3/5（清单内，湘展自动带出）+ i=2/4（清单外部分签约）→ 其余中标供应商供手动演示新建合同
+    const SIGN_PLAN: Partial<Record<number, SupKey[]>> = { 1: ['a'], 2: ['c'], 3: ['a'], 4: ['b'], 5: ['a'] };
     (SIGN_PLAN[i] || []).forEach((k, ci) => {
       const w = topWinners.find((x) => x.supplierId === supRef[k].id);
       if (!w) return;
       const incl = w.taxRate != null;
       const r2 = (v: number) => Math.round(v * 100) / 100;
-      // 🆕 一份合同自动关联需求全部明细（无需按明细勾选），单价 = 该供应商签约口径单价
-      const links = details.map((d) => ({
-        detailId: d.id, demandId, demandNo, supplierId: w.supplierId,
-        unitPrice: w.unitPrice,
-        priceType: incl ? ('incl_tax' as const) : ('excl_tax' as const),
-        unitPriceExcludingTax: incl ? r2(w.unitPrice / (1 + (w.taxRate as number))) : r2(w.unitPrice),
-      }));
-      const amount = r2(details.reduce((s, d) => s + w.unitPrice * d.quantity, 0));
+      // 🆕 一份合同自动关联需求全部明细（无需按明细勾选），单价 = 清单明细执行价（逐明细取价）
+      const links = details.map((d) => {
+        const line = lines.find((l) => l.demandDetailId === d.id);
+        const unitPrice = r2(line?.execUnitPriceIncludingTax ?? 0);
+        return {
+          detailId: d.id, demandId, demandNo, supplierId: w.supplierId,
+          unitPrice,
+          priceType: incl ? ('incl_tax' as const) : ('excl_tax' as const),
+          unitPriceExcludingTax: incl ? r2(unitPrice / (1 + (w.taxRate as number))) : unitPrice,
+        };
+      });
+      // 🆕 合同金额 = Σ 明细执行单价 × 数量（明细单价共用，每家中标供应商金额相同）
+      const amount = r2(details.reduce((s, d) => {
+        const line = lines.find((l) => l.demandDetailId === d.id);
+        return s + (line?.execUnitPriceIncludingTax ?? 0) * d.quantity;
+      }, 0));
       contracts.push({
         id: `CL-1125${seq}-${k.toUpperCase()}`,
         contractId: `HT-20261125${seq}-${ci + 1}`,
@@ -6212,6 +6227,42 @@ export function build1125Demo() {
         detailLinks: links,
       });
     });
+
+    // 🆕 框架合同（清单内需求的框架清单来源）：招采执行按需求明细 contractNo 反查此合同，自动带出供应商/税率锁定
+    // 不写 detailLinks（不参与招采合同签约占用），仅作为框架清单反查源；清单外需求无框架合同
+    if (within) {
+      contracts.push({
+        id: `FW-1125${seq}`,
+        contractId: fwNo,
+        contractNo: fwNo,
+        contractName: `${demandNames[i - 1]}框架协议合同—${supA.name}`,
+        contractNature: 'procurement',
+        contractTier: 'primary',
+        category: 'procurement',
+        contractType: 'non_engineering',
+        formation: 'state_owned_framework',
+        supplierId: supA.id,
+        counterpartyName: supA.name,
+        handler: '测试用户',
+        handlerContact: '0731-85001101',
+        handlingDepartment: '采购部',
+        demandDepartment: '工程部',
+        signingDate: '2026-11-18',
+        effectiveDate: '2026-11-18',
+        terminationDate: '2027-11-17',
+        projectName: demandNames[i - 1],
+        isModelText: true,
+        amount: Math.round(details.reduce((s, d) => s + d.unitPriceIncludingTax * d.quantity, 0) * 100) / 100,
+        paidAmount: 0,
+        settlementAmount: 0,
+        businessCategory: 'expense',
+        archiveStatus: 'not_started',
+        status: 'active',
+        priceType: 'incl_tax' as const,
+        taxRate: TAX,
+        detailLinks: [],
+      });
+    }
   }
 
   return {
