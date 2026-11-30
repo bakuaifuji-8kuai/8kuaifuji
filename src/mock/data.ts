@@ -6224,6 +6224,8 @@ export function build1125Demo() {
         status: 'active',
         priceType: incl ? ('incl_tax' as const) : ('excl_tax' as const),
         taxRate: incl ? w.taxRate : undefined,
+        // 🆕 物资档案默认有效合同：同一需求多份合同只能一份开启（演示数据每需求只签一份 → 开启）
+        isProductDefault: true,
         detailLinks: links,
       });
     });

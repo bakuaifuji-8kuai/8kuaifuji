@@ -7,7 +7,7 @@ import ProductPickerModal, { ProductPickerItem } from '@/components/common/Produ
 import ImportPreviewModal from '@/components/common/ImportPreviewModal';
 import { useStore } from '@/store/useStore';
 // 🆕 PL-01: 需求明细 ↔ 合同聚合
-import { computeDetailStatus, formatYuan } from '@/utils/detailContractAggregate';
+import { computeDetailStatus, formatYuan, findDefaultLedgerContractForProduct } from '@/utils/detailContractAggregate';
 import { genSerialNo, SERIAL_CONFIG } from '@/utils/serialNumber';
 import { exportDetailList, parseAndValidateExcel, type RowResult } from '@/utils/excelImport';
 import type { ProcurementDemand, ProcurementDemandDetail, Contract, ProductContract, ProcurementType, ProcurementMode, ProjectRow, Project, ContractPurchaseOrder, ContractPurchaseOrderDetail } from '@/types';
@@ -96,6 +96,7 @@ export default function ProcurementDemandPage() {
   const updateProcurementDemand = useStore((s) => s.updateProcurementDemand);
   const deleteProcurementDemand = useStore((s) => s.deleteProcurementDemand);
   const contracts = useStore((s) => s.contracts);
+  const contractLedgers = useStore((s) => s.contractLedgers);
   const productContracts = useStore((s) => s.productContracts);
   const products = useStore((s) => s.products);
   const currentUser = useStore((s) => s.currentUser);
@@ -316,9 +317,42 @@ export default function ProcurementDemandPage() {
   const [importResults, setImportResults] = useState<RowResult[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 查询某物资是否有有效合同
+  // 查询某物资是否有有效合同（🆕 优先「物资档案默认有效合同」：同一需求多份合同只能一份开启，可更换）
   const findActiveContractForProduct = (productId: string): { contract: Contract; productContract: ProductContract } | null => {
     const now = new Date();
+    // 🆕 台账链路优先：物资编码 → 需求明细 → 合同台账 detailLinks（isProductDefault 默认合同优先）
+    const product = products.find((p) => p.id === productId);
+    if (product) {
+      const lc = findDefaultLedgerContractForProduct(product.code, { procurementDemands, contractLedgers });
+      if (lc) {
+        return {
+          contract: {
+            id: `LEDGER-${lc.contractNo}`,
+            contractNo: lc.contractNo,
+            contractName: lc.contractName,
+            type: 'purchase',
+            amount: 0,
+            startDate: '',
+            endDate: '',
+            status: 'active',
+            operator: '',
+            createTime: '',
+          } as unknown as Contract,
+          productContract: {
+            id: `LEDGER-${product.id}`,
+            productId: product.id,
+            contractId: `LEDGER-${lc.contractNo}`,
+            contractNo: lc.contractNo,
+            contractName: lc.contractName,
+            unitPrice: lc.unitPrice,
+            // 百分数口径：含税签=税率%；不含税签=0（合同价即不含税口径，不换算）
+            taxRate: lc.taxRate != null ? Math.round(lc.taxRate * 100) : 0,
+            isContractItem: true,
+          },
+        };
+      }
+    }
+    // 旧链路兜底：物资档案静态合同关联
     const pcs = productContracts.filter((pc) => pc.productId === productId);
     for (const pc of pcs) {
       const c = contracts.find((ct) => ct.id === pc.contractId);
@@ -551,6 +585,8 @@ export default function ProcurementDemandPage() {
           products,
           productContracts,
           contracts,
+          procurementDemands,
+          contractLedgers,
         },
       );
       setImportResults(results);

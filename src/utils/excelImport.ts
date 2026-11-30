@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { Product, ProductContract, Contract, ProcurementDemandDetail } from '@/types';
+import { findDefaultLedgerContractForProduct } from '@/utils/detailContractAggregate';
 
 // ============ 导出列定义 ============
 
@@ -191,6 +192,9 @@ export interface ImportContext {
   products: Product[];
   productContracts: ProductContract[];
   contracts: Contract[];
+  /** 🆕 物资档案默认有效合同台账链路（可选）：需求明细 + 合同台账，存在时优先取 isProductDefault 默认合同 */
+  procurementDemands?: any[];
+  contractLedgers?: any[];
 }
 
 /**
@@ -225,9 +229,45 @@ export async function parseAndValidateExcel(
   const results: RowResult[] = [];
   const seenCodesInBatch = new Set<string>();
 
-  // 合同有效期判断辅助
+  // 合同有效期判断辅助（🆕 优先「物资档案默认有效合同」台账链路，兜底旧 productContracts 关联）
   const getValidContractForProduct = (productId: string): { pc: ProductContract; contract: Contract } | null => {
     const now = new Date();
+    // 🆕 台账链路：物资编码 → 需求明细 → 合同台账 detailLinks（isProductDefault 默认合同优先）
+    const product = ctx.products.find((p) => p.id === productId);
+    if (product && ctx.procurementDemands && ctx.contractLedgers) {
+      const lc = findDefaultLedgerContractForProduct(product.code, {
+        procurementDemands: ctx.procurementDemands as any,
+        contractLedgers: ctx.contractLedgers as any,
+      });
+      if (lc) {
+        return {
+          pc: {
+            id: `LEDGER-${product.id}`,
+            productId: product.id,
+            contractId: `LEDGER-${lc.contractNo}`,
+            contractNo: lc.contractNo,
+            contractName: lc.contractName,
+            unitPrice: lc.unitPrice,
+            // 百分数口径：含税签=税率%；不含税签=0（合同价即不含税口径，不换算）
+            taxRate: lc.taxRate != null ? Math.round(lc.taxRate * 100) : 0,
+            isContractItem: true,
+          },
+          contract: {
+            id: `LEDGER-${lc.contractNo}`,
+            contractNo: lc.contractNo,
+            contractName: lc.contractName,
+            type: 'purchase',
+            amount: 0,
+            startDate: '',
+            endDate: '',
+            status: 'active',
+            operator: '',
+            createTime: '',
+          } as unknown as Contract,
+        };
+      }
+    }
+    // 旧链路兜底：物资档案静态合同关联
     const pcs = ctx.productContracts.filter((pc) => pc.productId === productId);
     for (const pc of pcs) {
       const c = ctx.contracts.find((ct) => ct.id === pc.contractId);
