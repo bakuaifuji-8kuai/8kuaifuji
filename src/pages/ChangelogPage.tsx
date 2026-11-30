@@ -1,10 +1,10 @@
-import { useState, useMemo } from 'react';
-import { CHANGELOG, type ChangeType } from '@/constants/changelog';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import { CHANGELOG, getScopeMenu, MENU_L1_ORDER, type ChangeType } from '@/constants/changelog';
 import { AUTO_CHANGELOG, AUTO_GENERATED_AT, HELP_STALE } from '@/constants/changelog.generated';
 import Badge from '@/components/common/Badge';
 import {
   PackagePlus, Wrench, RefreshCw, FileText,
-  CalendarDays, Tag, Filter, Hash, Zap, AlertTriangle,
+  CalendarDays, Tag, Filter, Hash, Zap, AlertTriangle, ChevronDown, X,
 } from 'lucide-react';
 
 const TYPE_META: Record<ChangeType, { label: string; variant: any; icon: any; color: string }> = {
@@ -34,15 +34,86 @@ const SCOPE_CHIP_VARIANT: Record<string, any> = {
 
 export default function ChangelogPage() {
   const [typeFilter, setTypeFilter] = useState<ChangeType | 'all'>('all');
-  const [scopeFilter, setScopeFilter] = useState<string>('all');
+  // 🆕 模块筛选：一级/二级菜单级联多选（空数组=全部）
+  const [menuL1, setMenuL1] = useState<string[]>([]);
+  const [menuL2, setMenuL2] = useState<string[]>([]);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
 
-  // 收集所有 scope（人工精编 + 自动明细）
-  const allScopes = useMemo(() => {
-    const set = new Set<string>();
-    CHANGELOG.forEach((d) => d.entries.forEach((e) => set.add(e.scope)));
-    AUTO_CHANGELOG.forEach((d) => d.entries.forEach((e) => set.add(e.scope)));
-    return Array.from(set).sort();
-  }, []);
+  // 点击面板外部自动收起
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) setPanelOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [panelOpen]);
+
+  // 全部条目（两区合计），供菜单选项与计数使用
+  const allEntries = useMemo(
+    () => [
+      ...CHANGELOG.flatMap((d) => d.entries),
+      ...AUTO_CHANGELOG.flatMap((d) => d.entries),
+    ],
+    []
+  );
+
+  // 一级菜单选项：按侧边栏顺序，仅列出实际有条目归属的一级
+  const l1Options = useMemo(
+    () => MENU_L1_ORDER.filter((l1) => allEntries.some((e) => getScopeMenu(e.scope).l1 === l1)),
+    [allEntries]
+  );
+
+  // 一级下可选的二级菜单（按映射表定义顺序去重）
+  const l2Options = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    allEntries.forEach((e) => {
+      const m = getScopeMenu(e.scope);
+      (map[m.l1] = map[m.l1] || []).push(m.l2);
+    });
+    Object.keys(map).forEach((k) => { map[k] = Array.from(new Set(map[k])); });
+    return map;
+  }, [allEntries]);
+
+  // 各一级菜单的条目数
+  const l1Counts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    allEntries.forEach((e) => {
+      const l1 = getScopeMenu(e.scope).l1;
+      counts[l1] = (counts[l1] || 0) + 1;
+    });
+    return counts;
+  }, [allEntries]);
+
+  // 菜单命中判定：未选一级=全部；选了一级=命中其下；选了二级=需命中所选二级之一
+  const matchMenu = (scope: string) => {
+    if (menuL1.length === 0) return true;
+    const m = getScopeMenu(scope);
+    if (!menuL1.includes(m.l1)) return false;
+    if (menuL2.length === 0) return true;
+    return menuL2.includes(m.l2);
+  };
+
+  const toggleL1 = (l1: string) => {
+    setMenuL1((prev) => {
+      if (prev.includes(l1)) {
+        // 取消一级时，联动清掉属于它的二级选中项
+        const removedL2 = new Set((l2Options[l1] || []));
+        setMenuL2((prev2) => prev2.filter((x) => !removedL2.has(x)));
+        return prev.filter((x) => x !== l1);
+      }
+      return [...prev, l1];
+    });
+  };
+
+  const toggleL2 = (l2: string) => {
+    setMenuL2((prev) => (prev.includes(l2) ? prev.filter((x) => x !== l2) : [...prev, l2]));
+  };
+
+  const moduleBtnText = menuL1.length === 0
+    ? '全部模块'
+    : `已选 ${menuL1.length} 个一级${menuL2.length > 0 ? ` · ${menuL2.length} 个二级` : ''}`;
 
   // 总条目数（两区合计）
   const totalCount = useMemo(
@@ -58,14 +129,14 @@ export default function ChangelogPage() {
         ...day,
         entries: day.entries.filter((e) => {
           if (typeFilter !== 'all' && e.type !== typeFilter) return false;
-          if (scopeFilter !== 'all' && e.scope !== scopeFilter) return false;
+          if (!matchMenu(e.scope)) return false;
           return true;
         }),
       }))
       .filter((day) => day.entries.length > 0);
 
-  const filteredDays = useMemo(() => filterDay(CHANGELOG), [typeFilter, scopeFilter]);
-  const filteredAutoDays = useMemo(() => filterDay(AUTO_CHANGELOG), [typeFilter, scopeFilter]);
+  const filteredDays = useMemo(() => filterDay(CHANGELOG), [typeFilter, menuL1, menuL2]);
+  const filteredAutoDays = useMemo(() => filterDay(AUTO_CHANGELOG), [typeFilter, menuL1, menuL2]);
 
   const filteredCount = filteredDays.reduce((s, d) => s + d.entries.length, 0) +
     filteredAutoDays.reduce((s, d) => s + d.entries.length, 0);
@@ -126,20 +197,92 @@ export default function ChangelogPage() {
             </div>
           </div>
 
-          {/* 模块筛选 */}
-          <div className="flex items-center gap-2">
-            <Tag size={13} className="text-slate-400" />
-            <span className="text-xs text-slate-500 font-medium">模块：</span>
-            <select
-              value={scopeFilter}
-              onChange={(e) => setScopeFilter(e.target.value)}
-              className="px-2.5 py-1 text-xs rounded-md border border-slate-200 bg-white text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            >
-              <option value="all">全部模块</option>
-              {allScopes.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
+          {/* 🆕 模块筛选：一级/二级菜单级联多选（展开面板复选框） */}
+          <div className="relative" ref={panelRef}>
+            <div className="flex items-center gap-2">
+              <Tag size={13} className="text-slate-400" />
+              <span className="text-xs text-slate-500 font-medium">模块：</span>
+              <button
+                onClick={() => setPanelOpen((v) => !v)}
+                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md border font-medium transition-all ${
+                  menuL1.length > 0
+                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                {moduleBtnText}
+                <ChevronDown size={12} className={`transition-transform ${panelOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {menuL1.length > 0 && (
+                <button
+                  onClick={() => { setMenuL1([]); setMenuL2([]); }}
+                  className="flex items-center gap-0.5 px-1.5 py-1 text-[11px] rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all"
+                  title="清空模块筛选"
+                >
+                  <X size={11} /> 清空
+                </button>
+              )}
+            </div>
+
+            {panelOpen && (
+              <div className="absolute z-30 mt-1.5 left-7 w-[380px] max-h-[440px] overflow-y-auto bg-white rounded-xl border border-slate-200 shadow-xl p-3">
+                {/* 面板顶部说明与全选 */}
+                <div className="flex items-center justify-between mb-2 pb-2 border-b border-slate-100">
+                  <span className="text-[11px] text-slate-400">勾选一级菜单联动展开二级 · 不勾二级=该级下全部</span>
+                  <button
+                    onClick={() => { setMenuL1([]); setMenuL2([]); }}
+                    className="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all"
+                  >
+                    全部模块
+                  </button>
+                </div>
+
+                {l1Options.map((l1) => {
+                  const checked = menuL1.includes(l1);
+                  const l2s = l2Options[l1] || [];
+                  return (
+                    <div key={l1} className="mb-1">
+                      {/* 一级菜单行 */}
+                      <label className="flex items-center gap-2 px-1.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleL1(l1)}
+                          className="w-3.5 h-3.5 rounded accent-indigo-600"
+                        />
+                        <span className={`text-[13px] font-medium flex-1 ${checked ? 'text-indigo-700' : 'text-slate-700'}`}>
+                          {l1}
+                          {l2s.length > 1 && <span className="text-slate-300 ml-1.5 text-[11px]">▸ {l2s.length} 个二级</span>}
+                        </span>
+                        <span className="text-[11px] text-slate-400 tabular-nums">{l1Counts[l1] || 0} 条</span>
+                      </label>
+
+                      {/* 🆕 二级菜单联动展开（复选 chips） */}
+                      {checked && l2s.length > 0 && (
+                        <div className="ml-7 mb-1.5 flex flex-wrap gap-1.5">
+                          {l2s.map((l2) => {
+                            const on = menuL2.includes(l2);
+                            return (
+                              <button
+                                key={l2}
+                                onClick={() => toggleL2(l2)}
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-medium border transition-all ${
+                                  on
+                                    ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white border-transparent shadow-sm'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-600'
+                                }`}
+                              >
+                                {l2}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* 筛选结果计数 */}
