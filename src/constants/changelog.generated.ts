@@ -1,8 +1,43 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-11-30 14:52 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-11-30 16:35 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
+  {
+    "date": "2026-11-30",
+    "entries": [
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "补充框架清单内需求清单明细直接带出税率字段的业务说明",
+        "commit": "0013341"
+      },
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "需求说明补第三章节——改动页面与功能逻辑说明（九个页面）",
+        "commit": "dbfa9e4"
+      },
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "需求说明精简为背景+五个改动点前后对比图版式",
+        "commit": "8ecfb45"
+      },
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "多供应商中标场景需求文档补全——采购方式专章/所属项目归类预警/按中标记录签约",
+        "commit": "9a07e07"
+      },
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "多供应商中标场景改造需求描述文档（全中文HTML说明）",
+        "commit": "3fa8833"
+      }
+    ]
+  },
   {
     "date": "2026-11-28",
     "entries": [
@@ -934,7 +969,7 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-11-30 14:52';
+export const AUTO_GENERATED_AT = '2026-11-30 16:35';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {

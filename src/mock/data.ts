@@ -6290,7 +6290,7 @@ export function build1126Demo() {
   const supC = { id: 'SUP-112503', name: '广州视联展示工程有限公司', contact: '黄总', phone: '020-38991125' };
   const ADOPT_AT = '2026-11-26T10:00:00';
 
-  // 明细行工厂：含税单价 × 数量自动算金额/税额；adoptionStatus 缺省=评审中(pending)
+  // 明细行工厂：含税单价 × 数量自动算金额/税额；adoptionStatus 为整单裁决结果的镜像（整单采纳/驳回时统一写入）
   const mkDetail = (
     productCode: string, productName: string, unit: string, quantity: number,
     unitPrice: number, adoptionStatus?: 'accepted' | 'rejected' | 'pending'
@@ -6306,7 +6306,7 @@ export function build1126Demo() {
     };
   };
 
-  // ===== 工单 A：3 条物资（电缆/照明模块/LED屏），物资1、2 已按明细裁决，物资3 仍评审中 =====
+  // ===== 工单 A：3 条物资（电缆/照明模块/LED屏）——湘展整单采纳、声光整单驳回、视联评审中 =====
   const demandA = {
     id: 'DEM-1126001', demandNo: 'DMP-20261126-001',
     demandType: 'service_non_engineering', businessCategory: 'non_engineering', subType: 'goods',

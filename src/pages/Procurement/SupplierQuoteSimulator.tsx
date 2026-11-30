@@ -757,22 +757,20 @@ export default function SupplierQuoteSimulator() {
             mySubmittedQuotes.length > 0 ? mySubmittedQuotes.map((q) => {
               const bidding = biddings.find((b) => b.id === q.biddingId);
               const dt = getDemandType(bidding?.demandId);
-              // 🆕 采纳按单条物资粒度：整单只显示"已提交"（供应商自己的动作）；采购方裁决结果逐物资展示
-              const detailRows = q.details.map((d) => ({
-                ...d,
-                adoption: d.adoptionStatus ?? (q.status === 'accepted' ? 'accepted' : 'pending') as 'pending' | 'accepted' | 'rejected',
-              }));
-              const acceptedCount = detailRows.filter((d) => d.adoption === 'accepted').length;
-              const rejectedCount = detailRows.filter((d) => d.adoption === 'rejected').length;
+              // 🆕 整单中标口径（2026-11-30）：报价按整张报价单整体中标，不再对单条物资评审——
+              // 物资行只展示报价明细，整单裁决结果（评审中/已采纳/已驳回）在卡片右上角统一展示
               return (
                 <div key={q.id} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-3">
                   <div className="flex justify-between items-start mb-1">
                     <div className="text-[11px] text-slate-400 flex items-center gap-1">
                       <Hash size={11} />{q.biddingNo}
                     </div>
-                    {/* 🆕 整单只显示提交状态，不再显示整单级"已接受/已拒绝"（采纳是物资级的） */}
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-green-50 text-green-600">
-                      已提交
+                    {/* 🆕 整单裁决状态（整单中标）：评审中 / 已采纳 / 已驳回 */}
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                      q.status === 'accepted' ? 'bg-green-50 text-green-600' :
+                      q.status === 'rejected' ? 'bg-red-50 text-red-500' : 'bg-slate-100 text-slate-400'
+                    }`}>
+                      {q.status === 'accepted' ? '已采纳' : q.status === 'rejected' ? '已驳回' : '评审中'}
                     </span>
                   </div>
                   <div className="text-[14px] font-semibold text-slate-800 mb-1">{bidding?.projectName || q.biddingName}</div>
@@ -789,27 +787,17 @@ export default function SupplierQuoteSimulator() {
                     提交于 {new Date(q.submittedAt).toLocaleString('zh-CN')}
                   </div>
 
-                  {/* 🆕 逐物资采纳结果（采购方裁决，按物资粒度） */}
+                  {/* 报价物资明细（整单中标口径：不再逐物资显示采纳/驳回标记） */}
                   <div className="mt-2.5 pt-2.5 border-t border-slate-100">
-                    <div className="text-[11px] text-slate-400 mb-1.5">
-                      物资采纳结果{acceptedCount > 0 && <span className="text-green-600 font-medium"> · 已采纳 {acceptedCount} 条</span>}{rejectedCount > 0 && <span className="text-red-500 font-medium"> · 已驳回 {rejectedCount} 条</span>}
-                    </div>
+                    <div className="text-[11px] text-slate-400 mb-1.5">报价物资明细</div>
                     <div className="space-y-1">
-                      {detailRows.map((d, i) => (
+                      {q.details.map((d, i) => (
                         <div key={i} className="flex items-center justify-between text-[12px]">
                           <span className="text-slate-600 truncate flex-1 mr-2">
                             {d.productName}
                             <span className="text-slate-400 ml-1">×{d.quantity}{d.unit}</span>
                           </span>
-                          <span className="flex items-center gap-1.5 whitespace-nowrap">
-                            <span className="text-slate-500">¥{d.unitPrice.toLocaleString()}</span>
-                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                              d.adoption === 'accepted' ? 'bg-green-50 text-green-600' :
-                              d.adoption === 'rejected' ? 'bg-red-50 text-red-500' : 'bg-slate-100 text-slate-400'
-                            }`}>
-                              {d.adoption === 'accepted' ? '已采纳' : d.adoption === 'rejected' ? '已驳回' : '评审中'}
-                            </span>
-                          </span>
+                          <span className="text-slate-500 whitespace-nowrap">¥{d.unitPrice.toLocaleString()}</span>
                         </div>
                       ))}
                     </div>
