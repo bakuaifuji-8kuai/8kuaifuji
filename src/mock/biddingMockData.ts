@@ -146,7 +146,9 @@ const mkQuote = (
   contact: string,
   phone: string,
   details: SupplierQuoteDetail[],
-  status: 'submitted' | 'accepted' | 'rejected' = 'submitted'
+  status: 'submitted' | 'accepted' | 'rejected' = 'submitted',
+  /** 🆕 供应商自填的整单税率（小数）；传 null = 未填（历史旧记录），列表税率列显示 "-" */
+  taxRate: number | null = 0.13
 ): SupplierQuote => {
   const totalAmount = Math.round(details.reduce((s, d) => s + d.amount, 0) * 100) / 100;
   const totalTax = Math.round(details.reduce((s, d) => s + (d.taxAmount || 0), 0) * 100) / 100;
@@ -161,7 +163,8 @@ const mkQuote = (
     contactPerson: contact,
     contactPhone: phone,
     totalAmount,
-    taxRate: 0.13,
+    // 中选单必有税率；null 视为供应商未填 → 整单税率缺省（列表显示 "-"）
+    taxRate: status === 'accepted' ? 0.13 : taxRate ?? undefined,
     taxAmount: totalTax,
     quoteDate: ds,
     submittedAt: mkTime(-1, 10 + (seq % 8)),
@@ -1394,7 +1397,7 @@ export const MOCK_SUPPLIER_QUOTES: SupplierQuote[] = (() => {
           deliveryDate: ds,
         };
       });
-      result.push(mkQuote(seq++, b.id, b.biddingNo, b.biddingName, sup.id, sup.name, sup.contact, sup.phone, details, sup.id === S.s8.id ? 'accepted' : 'submitted'));
+      result.push(mkQuote(seq++, b.id, b.biddingNo, b.biddingName, sup.id, sup.name, sup.contact, sup.phone, details, sup.id === S.s8.id ? 'accepted' : 'submitted', seq % 4 === 0 ? null : 0.13));
     });
   }
 
@@ -1426,7 +1429,7 @@ export const MOCK_SUPPLIER_QUOTES: SupplierQuote[] = (() => {
           deliveryDate: ds,
         };
       });
-      result.push(mkQuote(seq++, b.id, b.biddingNo, b.biddingName, sup.id, sup.name, sup.contact, sup.phone, details, sup.id === S.s7.id ? 'accepted' : 'submitted'));
+      result.push(mkQuote(seq++, b.id, b.biddingNo, b.biddingName, sup.id, sup.name, sup.contact, sup.phone, details, sup.id === S.s7.id ? 'accepted' : 'submitted', seq % 4 === 0 ? null : 0.13));
     });
   }
 
@@ -1458,7 +1461,7 @@ export const MOCK_SUPPLIER_QUOTES: SupplierQuote[] = (() => {
           deliveryDate: ds,
         };
       });
-      result.push(mkQuote(seq++, b.id, b.biddingNo, b.biddingName, sup.id, sup.name, sup.contact, sup.phone, details, sup.id === S.s1.id ? 'accepted' : 'rejected'));
+      result.push(mkQuote(seq++, b.id, b.biddingNo, b.biddingName, sup.id, sup.name, sup.contact, sup.phone, details, sup.id === S.s1.id ? 'accepted' : 'rejected', seq % 4 === 0 ? null : 0.13));
     });
   }
 
