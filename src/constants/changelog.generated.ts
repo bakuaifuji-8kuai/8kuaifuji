@@ -1,8 +1,19 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-01 14:42 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-01 15:29 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
+  {
+    "date": "2026-12-01",
+    "entries": [
+      {
+        "type": "docs",
+        "scope": "招采",
+        "title": "落盘需求#14——小程序报价端供应商自填税率",
+        "commit": "8bb5291"
+      }
+    ]
+  },
   {
     "date": "2026-11-30",
     "entries": [
@@ -969,12 +980,12 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-01 14:42';
+export const AUTO_GENERATED_AT = '2026-12-01 15:29';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
   "stale": false,
   "count": 0,
   "commits": [],
-  "helpDate": "2026-11-30"
+  "helpDate": "2026-12-01"
 };

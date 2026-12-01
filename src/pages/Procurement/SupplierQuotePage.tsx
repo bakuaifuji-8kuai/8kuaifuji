@@ -263,7 +263,10 @@ export default function SupplierQuotePage() {
         const end = bidding?.endTime ? new Date(bidding.endTime) : null;
         const isInPeriod = start && end && now >= start && now <= end;
         if (isInPeriod) return '***';
-        return row.taxRate != null ? (row.taxRate * 100).toFixed(0) + '%' : '-';
+        // 🆕 供应商填了税率显示税率（0% 免税合法），未填显示 "-"；小数税率保留一位避免 9.5% 被舍成 10%
+        if (row.taxRate == null) return '-';
+        const pct = row.taxRate * 100;
+        return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
       },
     },
     {

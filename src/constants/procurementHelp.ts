@@ -479,6 +479,7 @@ export const PROCUREMENT_HELP: Record<string, HelpContent> = {
       { name: '供应商/联系人/电话', meaning: '报价方', logic: '取小程序上报供应商档案信息（启用状态）', relation: '供应商档案' },
       { name: '报价单价/金额', meaning: '每行物资报价', logic: '供应商在小程序填报；金额=单价×数量自动算', relation: '超上限标记不合格' },
       { name: '合格标记', meaning: '是否超单品/整单上限', logic: '单价超单品上限或总额超整单上限 → 判定为不合格', relation: '评审时不合格不参与中标' },
+      { name: '报价税率', meaning: '供应商在小程序整单自填的税率（一张报价单一个）', logic: '默认带出工单税率可修改；列表有值显示税率%（0% 免税合法），未填显示"-"；定标勾选供应商时税率自动带出其报价税率，未填保持"未填税率→按不含税价签"', relation: '中标供应商名单税率口径' },
       { name: '最低/最高/平均价', meaning: '物资视图聚合指标', logic: '同工单同物资多家报价实时统计；少于2家橙色提示；保密期显示***', relation: '-' },
     ],
     related: {

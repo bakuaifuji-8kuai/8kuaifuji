@@ -659,7 +659,8 @@ export default function CompetitiveBiddingPage() {
       if (prev?.taxRate != null) return { supplierId: s.id, supplierName: s.name, taxRate: prev.taxRate };
       const qs = supplierQuotes.filter((q: any) => q.biddingId === bidding.id && q.supplierId === s.id);
       const picked = qs.find((q: any) => q.status === 'accepted') || qs[0];
-      const quoteRate: number | undefined = picked ? (picked.taxRate ?? picked.details?.[0]?.taxRate) : undefined;
+      // 🆕 只带供应商自填的整单税率：未填（缺省）→ undefined，定标区保持"未填税率 → 按不含税价签"
+      const quoteRate: number | undefined = picked ? picked.taxRate : undefined;
       return { supplierId: s.id, supplierName: s.name, taxRate: quoteRate };
     });
   };
