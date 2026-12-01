@@ -650,13 +650,17 @@ export default function CompetitiveBiddingPage() {
       return Array.from(map.values());
     }
 
-    // 清单外/新增供应商：按勾选名单生成，税率保留手改值
+    // 清单外/新增供应商：按勾选名单生成；🆕 税率默认带出该供应商的报价税率（整单采纳的报价优先，人工改过保留手改值）
     if (supplierIds.length === 0) return [];
     const supList = (suppliers as Supplier[]).filter((s) => supplierIds.includes(s.id));
     const existing = bidding.winningSuppliers || [];
     return supList.map((s) => {
       const prev = existing.find((w) => w.supplierId === s.id);
-      return { supplierId: s.id, supplierName: s.name, taxRate: prev?.taxRate };
+      if (prev?.taxRate != null) return { supplierId: s.id, supplierName: s.name, taxRate: prev.taxRate };
+      const qs = supplierQuotes.filter((q: any) => q.biddingId === bidding.id && q.supplierId === s.id);
+      const picked = qs.find((q: any) => q.status === 'accepted') || qs[0];
+      const quoteRate: number | undefined = picked ? (picked.taxRate ?? picked.details?.[0]?.taxRate) : undefined;
+      return { supplierId: s.id, supplierName: s.name, taxRate: quoteRate };
     });
   };
 

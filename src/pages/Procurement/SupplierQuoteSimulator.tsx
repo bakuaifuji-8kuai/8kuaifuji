@@ -62,8 +62,9 @@ interface QuoteInputRow {
 
 // 根据 CatalogCompareItem 的 priceDescription 计算金额
 // 方案A：用户输入不含税单价，正算不含税金额→税额→含税金额
-function calcRowAmount(item: CatalogCompareItem, row: QuoteInputRow): { amountExTax: number; amount: number; taxAmount: number } {
-  const taxRate = row.taxRate || item.taxRate || 0.13;
+// 🆕 税率口径（2026-11-30）：整单一个税率（供应商自填），优先取 overallTaxRate（0 是合法免税税率，用 ?? 判空）
+function calcRowAmount(item: CatalogCompareItem, row: QuoteInputRow, overallTaxRate?: number | null): { amountExTax: number; amount: number; taxAmount: number } {
+  const taxRate = overallTaxRate ?? row.taxRate ?? item.taxRate ?? 0.13;
   let unitPrice = row.unitPrice;
   let qty = item.quantity;
 
@@ -86,8 +87,8 @@ function calcRowAmount(item: CatalogCompareItem, row: QuoteInputRow): { amountEx
 
 // 判断报价是否超限
 // 方案A：用户输入不含税单价，上限也反算成不含税单价上限比较
-function isOverLimit(item: CatalogCompareItem, row: QuoteInputRow): boolean {
-  const taxRate = row.taxRate || item.taxRate || 0.13;
+function isOverLimit(item: CatalogCompareItem, row: QuoteInputRow, overallTaxRate?: number | null): boolean {
+  const taxRate = overallTaxRate ?? row.taxRate ?? item.taxRate ?? 0.13;
   const taxLimit = item.unitPriceLimitIncludingTax ?? item.singlePriceLimit;
   if (!taxLimit) return false;
   const limitExTax = Math.round((taxLimit / (1 + taxRate)) * 100) / 100; // 反算不含税单价上限
@@ -195,12 +196,14 @@ interface QuoteRowItemProps {
   row: QuoteInputRow;
   view: 'material_row' | 'demand_detail_row';
   onChange: (row: QuoteInputRow) => void;
+  /** 🆕 整单税率（供应商自填）：行内含税金额/超限校验/不含税上限随其联动 */
+  overallTaxRate: number;
 }
-function QuoteRowItem({ item, row, view, onChange }: QuoteRowItemProps) {
+function QuoteRowItem({ item, row, view, onChange, overallTaxRate }: QuoteRowItemProps) {
   const priceDesc = item.priceDescription || '固定单价';
   const limit = item.unitPriceLimitIncludingTax ?? item.singlePriceLimit;
-  const overLimit = isOverLimit(item, row);
-  const { amount } = calcRowAmount(item, row);
+  const overLimit = isOverLimit(item, row, overallTaxRate);
+  const { amount } = calcRowAmount(item, row, overallTaxRate);
 
   // 标题：物资视角 → 编码+规格；需求明细视角 → 项目名称+概况
   const mainTitle = view === 'material_row'
@@ -222,7 +225,7 @@ function QuoteRowItem({ item, row, view, onChange }: QuoteRowItemProps) {
           {limit && (
             <div className="text-right shrink-0">
               <div className="text-[10px] text-slate-400">不含税单价上限</div>
-              <div className="text-[13px] font-semibold text-slate-600">¥{Math.round((limit / (1 + (item.taxRate || 0.13))) * 100) / 100}</div>
+              <div className="text-[13px] font-semibold text-slate-600">¥{Math.round((limit / (1 + overallTaxRate)) * 100) / 100}</div>
             </div>
           )}
         </div>
@@ -518,6 +521,8 @@ export default function SupplierQuoteSimulator() {
   const [currentBidding, setCurrentBidding] = useState<Bidding | null>(null);
   const [quoteRows, setQuoteRows] = useState<QuoteInputRow[]>([]);
   const [supplierAttachments, setSupplierAttachments] = useState<Attachment[]>([]);
+  // 🆕 整单税率（供应商自填，小数口径 0.13=13%）：一张报价单一个税率，与定标"供应商差异只在税率口径"对齐
+  const [quoteTaxRate, setQuoteTaxRate] = useState(0.13);
 
   // 工单 → demandType
   const getDemandType = (demandId?: string): ProcurementDemandType | undefined => {
@@ -581,6 +586,8 @@ export default function SupplierQuoteSimulator() {
       times: item.priceDescription === '按次计费' ? 1 : undefined,
     }));
     setQuoteRows(rows);
+    // 🆕 整单税率默认带出工单明细税率（供应商可改）
+    setQuoteTaxRate(items[0]?.taxRate || 0.13);
     setSupplierAttachments([]);
     setDetailOpen(true);
   };
@@ -605,10 +612,16 @@ export default function SupplierQuoteSimulator() {
       return;
     }
 
-    // 组装 SupplierQuoteDetail 列表
+    // 🆕 整单税率校验（供应商自填，0~100%）
+    if (quoteTaxRate == null || Number.isNaN(quoteTaxRate) || quoteTaxRate < 0 || quoteTaxRate > 1) {
+      alert('请填写 0~100 之间的报价税率');
+      return;
+    }
+
+    // 组装 SupplierQuoteDetail 列表（税率统一取整单税率）
     const details: SupplierQuoteDetail[] = items.map((item, idx) => {
       const row = quoteRows[idx];
-      const { amount, taxAmount } = calcRowAmount(item, row);
+      const { amount, taxAmount } = calcRowAmount(item, row, quoteTaxRate);
       return {
         productCode: item.productCode || '',
         productName: item.projectName || item.productName,
@@ -616,7 +629,7 @@ export default function SupplierQuoteSimulator() {
         unit: item.unit,
         quantity: item.quantity,
         unitPrice: row.unitPrice || row.ratePerMonth || row.unitPricePerTime || 0,
-        taxRate: row.taxRate,
+        taxRate: quoteTaxRate,
         amount,
         taxAmount,
         deliveryDate: row.deliveryDate,
@@ -649,7 +662,7 @@ export default function SupplierQuoteSimulator() {
       contactPerson: currentSupplier.contact,
       contactPhone: currentSupplier.phone,
       totalAmount: Math.round(totalAmount * 100) / 100,
-      taxRate: 0.13,
+      taxRate: quoteTaxRate,
       taxAmount: Math.round(totalTax * 100) / 100,
       quoteDate: now,
       submittedAt: now,
@@ -855,12 +868,12 @@ export default function SupplierQuoteSimulator() {
     const demandType = getDemandType(currentBidding.demandId);
     const view = getQuoteView(demandType);
 
-    // 汇总（方案A：底部展示不含税合计）
+    // 汇总（含税总额/税额/不含税合计——随整单税率联动重算）
     let totalAmount = 0;
     let totalTax = 0;
     let totalAmountExTax = 0;
     quoteRows.forEach((row, idx) => {
-      const { amount, taxAmount, amountExTax } = calcRowAmount(items[idx], row);
+      const { amount, taxAmount, amountExTax } = calcRowAmount(items[idx], row, quoteTaxRate);
       totalAmount += amount;
       totalTax += taxAmount;
       totalAmountExTax += amountExTax;
@@ -952,11 +965,38 @@ export default function SupplierQuoteSimulator() {
               item={item}
               row={quoteRows[idx]}
               view={view}
+              overallTaxRate={quoteTaxRate}
               onChange={(newRow) => {
                 setQuoteRows((prev) => prev.map((r, i) => (i === idx ? newRow : r)));
               }}
             />
           ))}
+
+          {/* 🆕 报价税率（整单一个税率，供应商自填） */}
+          <div className="bg-white rounded-xl p-3 border border-slate-100">
+            <label className="text-[12px] text-slate-600 font-medium">
+              报价税率（%）<span className="text-red-500 ml-0.5">*</span>
+            </label>
+            <div className="flex items-center mt-1">
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="100"
+                value={Math.round(quoteTaxRate * 10000) / 100}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value);
+                  setQuoteTaxRate(Number.isNaN(v) ? 0 : Math.min(Math.max(v, 0), 100) / 100);
+                }}
+                className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-[14px] focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
+                placeholder="如 13 表示 13%"
+              />
+              <span className="text-slate-400 ml-2 text-[12px]">%</span>
+            </div>
+            <div className="text-[10px] text-slate-400 mt-1">
+              默认带出工单税率，可修改；改税率后税额、含税金额、整单含税总价与超限校验自动重算
+            </div>
+          </div>
 
           {/* 备注区 */}
           <div className="bg-white rounded-xl p-3 border border-slate-100">
@@ -1019,11 +1059,14 @@ export default function SupplierQuoteSimulator() {
         {/* 底部汇总 + 提交 */}
         <div className="bg-white border-t border-slate-100 px-4 py-3">
           <div className="mb-2">
-            <div className="text-[11px] text-slate-400">报价总金额</div>
+            <div className="text-[11px] text-slate-400">含税总金额（税率 {Math.round(quoteTaxRate * 10000) / 100}%）</div>
             <div className={`text-[20px] font-bold ${
               currentBidding.totalPriceLimit && totalAmount > currentBidding.totalPriceLimit ? 'text-red-500' : 'text-slate-800'
             }`}>
-              ¥{Math.round(totalAmountExTax * 100) / 100 < Number.POSITIVE_INFINITY ? totalAmountExTax.toLocaleString() : '0'}
+              ¥{(Math.round(totalAmount * 100) / 100).toLocaleString()}
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              不含税合计 ¥{(Math.round(totalAmountExTax * 100) / 100).toLocaleString()} · 税额 ¥{(Math.round(totalTax * 100) / 100).toLocaleString()}
             </div>
           </div>
           {currentBidding.totalPriceLimit ? (
