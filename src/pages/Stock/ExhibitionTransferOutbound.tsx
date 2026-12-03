@@ -306,8 +306,9 @@ export default function ExhibitionTransferOutboundPage() {
     });
     return Array.from(map.values()).map((g, i) => ({
       index: i + 1,
+      workItem: g.workItemName,
+      workCategory: g.category || '-',
       workOrderCode: g.workOrderCodes.join(' + '),
-      workItem: { text: g.workItemName, sub: g.category },
       workOrderQty: g.workOrderQty || '-',
       boothNo: g.boothNo || '-',
     }));
@@ -1735,8 +1736,9 @@ export default function ExhibitionTransferOutboundPage() {
                     position: 'before',
                     columns: [
                       { key: 'index', label: '序号', align: 'center' },
-                      { key: 'workOrderCode', label: '工单号' },
                       { key: 'workItem', label: '作业项目' },
+                      { key: 'workCategory', label: '作业分类' },
+                      { key: 'workOrderCode', label: '工单号' },
                       { key: 'workOrderQty', label: '作业数量', align: 'right' },
                       { key: 'boothNo', label: '摊位号' },
                     ],
