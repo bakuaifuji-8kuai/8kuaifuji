@@ -26,6 +26,25 @@ export interface PrintDocumentProps {
   salesperson?: string;
   creator?: string;
   remark?: string;
+  /** 🆕 自定义信息区追加条目（如 调入仓库/施工单位/所属展会），渲染在固定字段之后 */
+  extraInfo?: { label: string; value: string }[];
+  /** 🆕 主明细表标题（如"二、领取物资汇总"），不传则无标题 */
+  detailsTitle?: string;
+  /** 🆕 额外汇总表（如作业项汇总）；position=before 渲染在主明细表之前，默认 after */
+  extraTables?: {
+    title: string;
+    position?: 'before' | 'after';
+    columns: { key: string; label: string; align?: 'left' | 'center' | 'right' }[];
+    rows: Record<string, any>[];
+  }[];
+  /** 🆕 是否显示数量合计行，默认 true */
+  showTotal?: boolean;
+  /** 🆕 签名区字段白名单（creator/custodian/inspector/personInCharge），默认四栏全显；空数组=不渲染签名区 */
+  signatureFields?: string[];
+  /** 🆕 审批流程节点（签名栏式），渲染在签名区之前 */
+  approvalFlow?: { role: string; name?: string; date?: string }[];
+  /** 🆕 页脚备注行（如出库确认信息），渲染在签名区/审批流程之后、打印时间之前 */
+  footerNotes?: string[];
   details: PrintDetailRow[];
   detailColumns?: { key: string; label: string; align?: 'left' | 'center' | 'right' }[];
   batchInfo?: { batchNo: string; quantity: number; remainingQuantity: number }[];
@@ -38,6 +57,7 @@ function buildPrintHTML(props: PrintDocumentProps): string {
     title, orderNo, orderType, orderDate, operator, warehouseName,
     custodian, personInCharge, inspector, salesperson, creator,
     remark, details, batchInfo,
+    extraInfo, detailsTitle, extraTables, showTotal = true, signatureFields, approvalFlow, footerNotes,
     detailColumns = [
       { key: 'index', label: '序号', align: 'center' },
       { key: 'productCode', label: '物资编码' },
@@ -66,6 +86,7 @@ function buildPrintHTML(props: PrintDocumentProps): string {
   if (inspector !== undefined) items.push({ label: '验收人', value: inspector || '-' });
   if (salesperson !== undefined) items.push({ label: '业务员', value: salesperson || '-' });
   if (creator !== undefined) items.push({ label: '制单人', value: creator || '-' });
+  (extraInfo || []).forEach((e) => items.push({ label: e.label, value: e.value || '-' }));
 
   // 每行3列
   for (let i = 0; i < items.length; i += 3) {
@@ -96,6 +117,56 @@ function buildPrintHTML(props: PrintDocumentProps): string {
     `;
   }
 
+  // 🆕 单元格值渲染：支持 { text, sub } 两排结构（如 作业项目+作业分类）
+  const renderCellValue = (v: any): string => {
+    if (v && typeof v === 'object' && 'text' in v) {
+      const sub = v.sub ? `<div style="color:#777;font-size:11px;margin-top:2px;">${v.sub}</div>` : '';
+      return `<div>${v.text ?? ''}</div>${sub}`;
+    }
+    return typeof v === 'number' ? String(v) : (v ?? '');
+  };
+  const cellAlign = (c: { align?: 'left' | 'center' | 'right' }) =>
+    c.align === 'right' ? 'right' : c.align === 'center' ? 'center' : 'left';
+
+  // 🆕 额外汇总表构建（如作业项汇总）
+  const buildExtraTable = (t: NonNullable<PrintDocumentProps['extraTables']>[number]): string => {
+    let rowsHtml = '';
+    t.rows.forEach((row, idx) => {
+      rowsHtml += '<tr>';
+      t.columns.forEach((c) => {
+        let v: any;
+        if (c.key === 'index') v = idx + 1;
+        else v = row[c.key] ?? '';
+        rowsHtml += `<td style="border:1px solid #666;padding:8px;text-align:${cellAlign(c)};font-size:12px;vertical-align:top;">${renderCellValue(v)}</td>`;
+      });
+      rowsHtml += '</tr>';
+    });
+    const titleHtml = t.title
+      ? `<div style="font-size:13px;font-weight:600;margin:15px 0 6px;">${t.title}</div>`
+      : '';
+    return `
+      <div>
+        ${titleHtml}
+        <table class="detail-table">
+          <thead>
+            <tr>
+              ${t.columns.map((c) => `<th style="text-align:${cellAlign(c)};">${c.label}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  };
+  const beforeTables = (extraTables || [])
+    .filter((t) => (t.position || 'after') === 'before')
+    .map(buildExtraTable)
+    .join('');
+  const afterTables = (extraTables || [])
+    .filter((t) => t.position === 'after')
+    .map(buildExtraTable)
+    .join('');
+
   // 构建明细表格
   let detailRows = '';
   details.forEach((d, idx) => {
@@ -104,23 +175,81 @@ function buildPrintHTML(props: PrintDocumentProps): string {
       let v: any;
       if (c.key === 'index') v = idx + 1;
       else v = d[c.key] ?? '';
-      const align = c.align === 'right' ? 'right' : c.align === 'center' ? 'center' : 'left';
-      detailRows += `<td style="border:1px solid #666;padding:8px;text-align:${align};font-size:12px;">${typeof v === 'number' ? v : (v ?? '')}</td>`;
+      detailRows += `<td style="border:1px solid #666;padding:8px;text-align:${cellAlign(c)};font-size:12px;">${renderCellValue(v)}</td>`;
     });
     detailRows += '</tr>';
   });
 
-  // 合计行
-  const qtyIdx = quantityIndex >= 0 ? quantityIndex : detailColumns.length - 1;
-  const totalCellCount = detailColumns.length - qtyIdx - 1;
-  let totalRow = `<tr>
-    <td colspan="${qtyIdx}" style="border:1px solid #666;padding:8px;background:#f5f5f5;font-weight:600;text-align:center;">合计</td>
-    <td style="border:1px solid #666;padding:8px;text-align:right;background:#f5f5f5;font-weight:600;">${totalQty}</td>`;
-  for (let i = 0; i < totalCellCount; i++) {
-    totalRow += `<td style="border:1px solid #666;padding:8px;background:#f5f5f5;"></td>`;
+  // 合计行（🆕 showTotal=false 时不渲染）
+  if (showTotal) {
+    const qtyIdx = quantityIndex >= 0 ? quantityIndex : detailColumns.length - 1;
+    const totalCellCount = detailColumns.length - qtyIdx - 1;
+    let totalRow = `<tr>
+      <td colspan="${qtyIdx}" style="border:1px solid #666;padding:8px;background:#f5f5f5;font-weight:600;text-align:center;">合计</td>
+      <td style="border:1px solid #666;padding:8px;text-align:right;background:#f5f5f5;font-weight:600;">${totalQty}</td>`;
+    for (let i = 0; i < totalCellCount; i++) {
+      totalRow += `<td style="border:1px solid #666;padding:8px;background:#f5f5f5;"></td>`;
+    }
+    totalRow += '</tr>';
+    detailRows += totalRow;
   }
-  totalRow += '</tr>';
-  detailRows += totalRow;
+
+  // 🆕 签名区按白名单渲染；不传默认四栏（向后兼容），空数组=不渲染
+  const sigDefs: Record<string, { label: string; value: string }> = {
+    creator: { label: '制单人', value: creator || '' },
+    custodian: { label: '保管人', value: custodian || '' },
+    inspector: { label: '验收人', value: inspector || '' },
+    personInCharge: { label: '负责人', value: personInCharge || '' },
+  };
+  const sigItems = (signatureFields ?? ['creator', 'custodian', 'inspector', 'personInCharge'])
+    .map((k) => sigDefs[k])
+    .filter(Boolean);
+  const signaturesHtml =
+    sigItems.length > 0
+      ? `
+        <div class="signatures">
+          <div class="signature-row">
+            ${sigItems
+              .map(
+                (s) => `
+              <div class="signature-item">
+                <span class="signature-label">${s.label}：</span>
+                <span class="signature-line">${s.value}</span>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `
+    : '';
+
+  // 🆕 审批流程节点（签名栏式），渲染在签名区之前
+  let approvalFlowHtml = '';
+  if (approvalFlow && approvalFlow.length > 0) {
+    const nodes = approvalFlow
+      .map(
+        (n) => `
+        <div style="flex:1;border:1px solid #666;border-radius:6px;padding:8px 12px;">
+          <div style="color:#555;font-size:12px;">${n.role}</div>
+          <div style="border-bottom:1px solid #333;height:20px;margin-top:6px;font-size:12px;color:#333;">${n.name || ''}</div>
+          <div style="color:#888;font-size:11px;margin-top:6px;">${n.date || '　年　月　日'}</div>
+        </div>`
+      )
+      .join('<div style="align-self:center;color:#888;font-size:12px;">→</div>');
+    approvalFlowHtml = `
+      <div style="margin-top:20px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px;">审批流程</div>
+        <div style="display:flex;gap:8px;">${nodes}</div>
+      </div>
+    `;
+  }
+
+  // 🆕 页脚备注行（如出库确认信息）
+  const footerNotesHtml =
+    footerNotes && footerNotes.length > 0
+      ? `<div style="margin-top:12px;font-size:12px;color:#555;">${footerNotes.map((n) => `<div>${n}</div>`).join('')}</div>`
+      : '';
 
   // 批次信息
   let batchTable = '';
@@ -260,6 +389,9 @@ function buildPrintHTML(props: PrintDocumentProps): string {
           <tbody>${infoRows}</tbody>
         </table>
 
+        ${beforeTables}
+
+        ${detailsTitle ? `<div style="font-size:13px;font-weight:600;margin:15px 0 6px;">${detailsTitle}</div>` : ''}
         <table class="detail-table">
           <thead>
             <tr>
@@ -271,28 +403,15 @@ function buildPrintHTML(props: PrintDocumentProps): string {
           <tbody>${detailRows}</tbody>
         </table>
 
+        ${afterTables}
+
         ${batchTable}
 
-        <div class="signatures">
-          <div class="signature-row">
-            <div class="signature-item">
-              <span class="signature-label">制单人：</span>
-              <span class="signature-line">${creator || ''}</span>
-            </div>
-            <div class="signature-item">
-              <span class="signature-label">保管人：</span>
-              <span class="signature-line">${custodian || ''}</span>
-            </div>
-            <div class="signature-item">
-              <span class="signature-label">验收人：</span>
-              <span class="signature-line">${inspector || ''}</span>
-            </div>
-            <div class="signature-item">
-              <span class="signature-label">负责人：</span>
-              <span class="signature-line">${personInCharge || ''}</span>
-            </div>
-          </div>
-        </div>
+        ${approvalFlowHtml}
+
+        ${signaturesHtml}
+
+        ${footerNotesHtml}
 
         <div class="print-time">打印时间：${printTime}</div>
       </div>

@@ -277,6 +277,42 @@ export default function ExhibitionTransferOutboundPage() {
   const [printItem, setPrintItem] = useState<StockTransfer | null>(null);
   const [printTrigger, setPrintTrigger] = useState(0);
 
+  // 🆕 打印用作业项汇总：按作业项名称分组、工单号去重合并；作业分类/摊位号从工单配置反查
+  const printWorkItems = useMemo(() => {
+    if (!printItem) return [];
+    interface PrintWorkItemRow {
+      workOrderCodes: string[];
+      workItemName: string;
+      workOrderQty: number;
+      boothNo: string;
+      category: string;
+    }
+    const map = new Map<string, PrintWorkItemRow>();
+    printItem.details.forEach((d) => {
+      const name = d.workItemName || d.workOrderName;
+      if (!name || !d.workOrderCode) return; // 无工单的手工明细不进作业项汇总
+      let g = map.get(name);
+      if (!g) {
+        g = { workOrderCodes: [], workItemName: name, workOrderQty: 0, boothNo: '', category: '' };
+        map.set(name, g);
+      }
+      if (!g.workOrderCodes.includes(d.workOrderCode)) g.workOrderCodes.push(d.workOrderCode);
+      if (!g.workOrderQty && d.workOrderQty) g.workOrderQty = d.workOrderQty;
+      if (!g.boothNo || !g.category) {
+        const cfg = workOrderConfigs.find((c) => c.workOrderId === d.workOrderId);
+        if (!g.boothNo) g.boothNo = d.boothNo || `${cfg?.boothName || ''}${cfg?.boothNo || ''}`;
+        if (!g.category) g.category = cfg?.category || '';
+      }
+    });
+    return Array.from(map.values()).map((g, i) => ({
+      index: i + 1,
+      workOrderCode: g.workOrderCodes.join(' + '),
+      workItem: { text: g.workItemName, sub: g.category },
+      workOrderQty: g.workOrderQty || '-',
+      boothNo: g.boothNo || '-',
+    }));
+  }, [printItem, workOrderConfigs]);
+
   const [editItem, setEditItem] = useState<StockTransfer | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -1679,18 +1715,65 @@ export default function ExhibitionTransferOutboundPage() {
           key={printTrigger}
           printTrigger={printTrigger}
           onPrintComplete={() => setPrintItem(null)}
-          title="展会物资调拨出库单"
+          title={printItem.projectName ? `${printItem.projectName}物资调拨出库单` : '展会物资调拨出库单'}
           orderNo={printItem.transferNo}
           orderDate={printItem.createTime.slice(0, 10)}
           operator={printItem.creator || ''}
           warehouseName={printItem.fromWarehouseName || ''}
+          creator={printItem.creator || ''}
+          remark={printItem.remark || ''}
+          extraInfo={[
+            { label: '调入仓库', value: printItem.toWarehouseName || '-' },
+            { label: '施工单位', value: printItem.constructionUnit || '-' },
+          ]}
+          detailsTitle="二、领取物资汇总"
+          extraTables={
+            printWorkItems.length > 0
+              ? [
+                  {
+                    title: '一、作业项汇总',
+                    position: 'before',
+                    columns: [
+                      { key: 'index', label: '序号', align: 'center' },
+                      { key: 'workOrderCode', label: '工单号' },
+                      { key: 'workItem', label: '作业项目' },
+                      { key: 'workOrderQty', label: '作业数量', align: 'right' },
+                      { key: 'boothNo', label: '摊位号' },
+                    ],
+                    rows: printWorkItems,
+                  },
+                ]
+              : []
+          }
+          detailColumns={[
+            { key: 'index', label: '序号', align: 'center' },
+            { key: 'productCode', label: '物资编码' },
+            { key: 'productName', label: '物资名称' },
+            { key: 'specification', label: '规格型号' },
+            { key: 'unit', label: '单位' },
+            { key: 'quantity', label: '数量', align: 'right' },
+            { key: 'remark', label: '备注' },
+          ]}
           details={printItem.details.map((d) => ({
             productCode: d.productCode,
             productName: d.productName,
             specification: products.find((p) => p.id === d.productId)?.specification || '',
             unit: products.find((p) => p.id === d.productId)?.unit || '',
             quantity: d.quantity,
+            remark: d.remark || '-',
           }))}
+          showTotal={false}
+          signatureFields={[]}
+          approvalFlow={[
+            { role: '制单人', name: printItem.creator || '', date: printItem.createTime.slice(0, 10) },
+            { role: '仓库负责人' },
+            { role: '审批人' },
+          ]}
+          footerNotes={
+            printItem.outboundConfirmer
+              ? [`出库确认：${printItem.outboundConfirmer}　${printItem.outboundConfirmTime || ''}`]
+              : []
+          }
         />
       )}
     </div>
