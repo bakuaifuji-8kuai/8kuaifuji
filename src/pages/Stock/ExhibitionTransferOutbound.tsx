@@ -572,7 +572,7 @@ export default function ExhibitionTransferOutboundPage() {
       fromPositionName: '',
       toPositionId: '',
       toPositionName: '',
-      quantity: 0,
+      quantity: combinedQty,
       workOrderId: base.workOrderId,
       workOrderCode: base.workOrderCode + '+' + addon.workOrderCode,
       workOrderName: rule.combinedWorkItemName,
@@ -594,7 +594,7 @@ export default function ExhibitionTransferOutboundPage() {
           fromPositionName: '',
           toPositionId: '',
           toPositionName: '',
-          quantity: 0,
+          quantity: remainderQty,
           workOrderId: base.workOrderId,
           workOrderCode: base.workOrderCode,
           workOrderName: itemWorkItemName,
@@ -651,7 +651,7 @@ export default function ExhibitionTransferOutboundPage() {
               fromPositionName: '',
               toPositionId: '',
               toPositionName: '',
-              quantity: 0,
+              quantity: itemQty,
               workOrderId: item.workOrderId,
               workOrderCode: item.workOrderCode,
               workOrderName: itemWorkItemName,
@@ -678,7 +678,7 @@ export default function ExhibitionTransferOutboundPage() {
           fromPositionName: '',
           toPositionId: '',
           toPositionName: '',
-          quantity: 0,
+          quantity: itemQty,
           workOrderId: item.workOrderId,
           workOrderCode: item.workOrderCode,
           workOrderName: itemWorkItemName,
@@ -816,7 +816,22 @@ export default function ExhibitionTransferOutboundPage() {
       alert('请添加至少一个产品');
       return;
     }
-    for (const d of editItem.details) {
+    // 🆕 与界面显示同口径兜底：工单带出的行如果真实数量仍为 0（历史遗留草稿），
+    // 按 min(工单作业项数量, 调出仓库可用库存) 自动补齐，避免"界面显示有数量、保存却报 0"
+    const filledDetails = editItem.details.map((d) => {
+      if (d.quantity && d.quantity > 0) return d;
+      const available = batchInventories
+        .filter(
+          (b) =>
+            b.productId === d.productId &&
+            b.quantity > 0 &&
+            b.warehouseId === editItem.fromWarehouseId
+        )
+        .reduce((s, b) => s + b.quantity, 0);
+      const fallback = Math.min(d.workOrderQty ?? 0, available);
+      return fallback > 0 ? { ...d, quantity: fallback } : d;
+    });
+    for (const d of filledDetails) {
       if (!d.quantity || d.quantity <= 0) {
         alert(`产品 "${d.productName}" 的数量必须大于0`);
         return;
@@ -834,8 +849,8 @@ export default function ExhibitionTransferOutboundPage() {
         return;
       }
     }
-    if (isNew) addStockTransfer(editItem);
-    else updateStockTransfer(editItem.id, editItem);
+    if (isNew) addStockTransfer({ ...editItem, details: filledDetails });
+    else updateStockTransfer(editItem.id, { ...editItem, details: filledDetails });
     setEditItem(null);
   };
 
