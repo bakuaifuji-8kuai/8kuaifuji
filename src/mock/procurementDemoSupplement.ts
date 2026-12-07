@@ -1100,10 +1100,13 @@ export const SUPPLEMENT_EVALUATION_RECORDS: EvaluationRecord[] = [
     contractId: 'HT-DEMO2-10', contractNo: 'HT-202610010', projectName: '年度会展综合服务框架合同（履约评估）',
     type: 'contract_performance', evaluator: '王五', applyDept: '采购管理部',
     evaluationDate: '2026-10-10', evaluationDateStart: '2026-07-01', evaluationDateEnd: '2026-09-30',
-    totalScore: 100, result: 'pass', status: 'pending',
+    totalScore: 100, result: 'pass', status: 'approved',
     scores: [],
-    approvalHistory: [{ approver: '王五', action: 'pending', time: '2026-10-10 16:00:00' }],
-    remark: '三季度合同履约合格，待审批',
+    approvalHistory: [
+      { approver: '王五', action: 'pending', time: '2026-10-10 16:00:00' },
+      { approver: '李总', action: 'approved', time: '2026-10-12 10:30:00', comment: '三季度合同履约合格，同意通过' },
+    ],
+    remark: '三季度合同履约合格，已审批通过（非合同付款取数依据）',
   },
 ];
 

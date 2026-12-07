@@ -8,6 +8,7 @@ import Input from '@/components/common/Input';
 import Select from '@/components/common/Select';
 import { DataTable, ColumnDef } from '@/components/common/DataTable';
 import { SearchBar, SearchField } from '@/components/common/SearchField';
+import ContractPickerModal from '@/components/common/ContractPickerModal';
 import { genSerialNo, SERIAL_CONFIG } from '@/utils/serialNumber';
 import FeatureHelpButton from '@/components/common/FeatureHelpButton';
 import { PROCUREMENT_HELP } from '@/constants/procurementHelp';
@@ -58,6 +59,7 @@ export default function PaymentRequestPage() {
   const deletePaymentRequest = useStore((s) => s.deletePaymentRequest);
   const contractLedgers = useStore((s) => s.contractLedgers);
   const supplierAgents = useStore((s) => s.supplierAgents);
+  const evaluationRecords = useStore((s) => s.evaluationRecords);
   const currentUser = useStore((s) => s.currentUser);
 
   // ========== 可付款合同：自办展/合办展 + 形成方式=代理合同 + 已生效（approved/active）==========
@@ -71,6 +73,18 @@ export default function PaymentRequestPage() {
     );
   }, [contractLedgers]);
 
+  // ========== 🆕 非合同付款候选合同：招采类/非招采类中勾选了履约评价 且 履约评估记录已审批通过 ==========
+  const nonContractCandidates = useMemo(() => {
+    return contractLedgers.filter((c) => {
+      if (c.isSalesContract) return false; // 收入向销售合同不做付款
+      if (!c.guaranteeEvaluation?.isOpen) return false; // 未勾选履约评价
+      // 已做履约评价：履约评估记录（contract_performance）中存在已审批通过（approved）的记录
+      return evaluationRecords.some(
+        (r) => r.contractId === c.id && r.type === 'contract_performance' && r.status === 'approved',
+      );
+    });
+  }, [contractLedgers, evaluationRecords]);
+
   const contractOptions = payableContracts.map((c) => ({
     value: c.id,
     label: `${c.contractNo} · ${c.contractName}（${fmt(c.amount)}）`,
@@ -79,12 +93,12 @@ export default function PaymentRequestPage() {
   // ========== 搜索筛选（字段尽量多：应用式） ==========
   const [f, setF] = useState({
     paymentNo: '', contractKw: '', contractType: '', agentKw: '',
-    expenseDepartment: '', status: '',
+    expenseDepartment: '', status: '', paymentKind: '',
     dateFrom: '', dateTo: '', amountMin: '', amountMax: '',
   });
   const [applied, setApplied] = useState<typeof f>({
     paymentNo: '', contractKw: '', contractType: '', agentKw: '',
-    expenseDepartment: '', status: '',
+    expenseDepartment: '', status: '', paymentKind: '',
     dateFrom: '', dateTo: '', amountMin: '', amountMax: '',
   });
 
@@ -102,6 +116,7 @@ export default function PaymentRequestPage() {
         if (applied.agentKw && !(r.counterpartyName || '').includes(applied.agentKw)) return false;
         if (applied.expenseDepartment && r.expenseDepartment !== applied.expenseDepartment) return false;
         if (applied.status && r.status !== applied.status) return false;
+        if (applied.paymentKind && (r.paymentKind || 'contract') !== applied.paymentKind) return false;
         const ct = (r.createTime || '').slice(0, 10);
         if (applied.dateFrom && ct < applied.dateFrom) return false;
         if (applied.dateTo && ct > applied.dateTo) return false;
@@ -116,6 +131,15 @@ export default function PaymentRequestPage() {
   const [editing, setEditing] = useState<PaymentRequest | null>(null);
   const [form, setForm] = useState<Partial<PaymentRequest>>({});
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  // ========== 🆕 非合同付款弹窗 ==========
+  const [ncModalOpen, setNcModalOpen] = useState(false);
+  const [ncEditing, setNcEditing] = useState<PaymentRequest | null>(null);
+  const [ncForm, setNcForm] = useState<Partial<PaymentRequest>>({});
+  const [ncPickerOpen, setNcPickerOpen] = useState(false);
+  const ncFileRef = useRef<HTMLInputElement | null>(null);
+
+  const updateNc = (patch: Partial<PaymentRequest>) => setNcForm((p) => ({ ...p, ...patch }));
 
   const update = (patch: Partial<PaymentRequest>) => setForm((p) => ({ ...p, ...patch }));
 
@@ -187,6 +211,105 @@ export default function PaymentRequestPage() {
       ? Math.round((amount / form.contractAmount) * 10000) / 100
       : undefined;
     update({ requestAmount: amount, paidPercent: percent });
+  };
+
+  // ========== 🆕 非合同付款：打开/选择合同/保存 ==========
+  const openNcAdd = () => {
+    setNcEditing(null);
+    setNcForm({ paymentKind: 'non_contract', bondType: undefined, requestAmount: undefined });
+    setNcModalOpen(true);
+  };
+
+  const openNcEdit = (row: PaymentRequest) => {
+    if (row.status !== 'draft') { alert('只有草稿状态的非合同付款可以编辑！'); return; }
+    setNcEditing(row);
+    setNcForm({ ...row });
+    setNcModalOpen(true);
+  };
+
+  /** 非合同付款详情（只读查看） */
+  const openNcDetail = (row: PaymentRequest) => {
+    setNcEditing(null);
+    setNcForm({ ...row });
+    setNcModalOpen(true);
+  };
+
+  /** 合同选择弹框确认 → 带出合同基本信息，保证金类型默认取合同勾选的履约评价类型 */
+  const handleNcContractConfirm = (id: string | null) => {
+    setNcPickerOpen(false);
+    if (ncEditing) return; // 详情/编辑态不允许换合同
+    const c = nonContractCandidates.find((x) => x.id === id);
+    if (!c) {
+      updateNc({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', bondType: undefined });
+      return;
+    }
+    updateNc({
+      contractId: c.id,
+      contractNo: c.contractNo,
+      contractName: c.contractName,
+      contractType: c.contractType,
+      formation: c.formation,
+      contractAmount: c.amount,
+      counterpartyName: c.counterpartyName || '',
+      summary: c.mainContent || '',
+      // 保证金类型默认取合同勾选的履约评价类型
+      bondType: c.guaranteeEvaluation?.guaranteeType === '质保金' ? 'warranty' : 'performance_bond',
+      requestAmount: undefined,
+    });
+  };
+
+  /** 非合同付款：付款说明材料上传（复用附件结构） */
+  const handleNcUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const cur = ncForm.attachments || [];
+    if (cur.length + files.length > 5) {
+      alert('付款说明材料最多上传 5 个文件！');
+      return;
+    }
+    const added: PaymentAttachment[] = Array.from(files).map((file) => ({
+      type: 'payment_material',
+      file: {
+        id: 'ATT' + Date.now() + Math.random().toString(36).slice(2, 6),
+        fileName: file.name,
+        filePath: URL.createObjectURL(file),
+        fileSize: file.size,
+        fileType: file.type,
+        uploadTime: new Date().toISOString().slice(0, 19),
+      } as Attachment,
+    }));
+    updateNc({ attachments: [...cur, ...added] });
+    e.target.value = '';
+  };
+
+  /** 非合同付款保存（草稿/提交审批）：金额直填，无比例/累计比例校验 */
+  const saveNonContract = (submit: boolean) => {
+    if (!ncForm.contractId) { alert('请先选择合同（勾选履约评价且履约评估已审批通过）！'); return; }
+    if (!ncForm.bondType) { alert('请选择付款类型（质保金 / 履约保证金）！'); return; }
+    if (ncForm.requestAmount == null || ncForm.requestAmount <= 0) { alert('请填写付款金额（元），必须大于 0！'); return; }
+    if (submit && (ncForm.attachments || []).length === 0) {
+      if (!confirm('提交审批前建议上传付款说明材料，确定不上传直接提交吗？')) return;
+    }
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const finalForm: Partial<PaymentRequest> = {
+      ...ncForm,
+      paymentKind: 'non_contract',
+      status: submit ? 'pending' : 'draft',
+    };
+    if (ncEditing) {
+      updatePaymentRequest(ncEditing.id, finalForm);
+    } else {
+      const existingNos = paymentRequests.map((r) => r.paymentNo).filter(Boolean);
+      const autoNo = genSerialNo(SERIAL_CONFIG.PAYMENT, existingNos);
+      addPaymentRequest({
+        ...(finalForm as PaymentRequest),
+        id: 'PR' + Date.now() + Math.random().toString(36).slice(2, 6),
+        paymentNo: autoNo,
+        applicant: currentUser?.name || '测试用户',
+        createTime: now,
+      });
+    }
+    setNcModalOpen(false);
   };
 
   // ========== 付款说明材料上传（附件字段） ==========
@@ -291,6 +414,13 @@ export default function PaymentRequestPage() {
 
   const handleSubmit = (row: PaymentRequest) => {
     if (row.status !== 'draft') return;
+    // 🆕 非合同付款：无比例概念，直接提交审批
+    if (row.paymentKind === 'non_contract') {
+      if (confirm(`确定提交非合同付款「${row.paymentNo}」进入审批流吗？提交后不可编辑。`)) {
+        updatePaymentRequest(row.id, { status: 'pending' });
+      }
+      return;
+    }
     const totals = committedTotals(row.contractId, row.id);
     if (totals.percent + (row.paidPercent || 0) > 100) {
       alert(`累计申请比例超限（已提交 ${totals.percent}% + 本单 ${row.paidPercent}% > 100%），请调整后再提交！`);
@@ -307,6 +437,16 @@ export default function PaymentRequestPage() {
   // ========== 表格列（字段尽量多） ==========
   const columns: ColumnDef<PaymentRequest>[] = [
     { key: 'paymentNo', title: '付款申请编号', width: '140px', render: (r) => <span className="font-medium text-indigo-600">{r.paymentNo}</span> },
+    {
+      key: 'paymentKind', title: '付款类型', width: '110px',
+      render: (r) => r.paymentKind === 'non_contract' ? (
+        <span className="inline-block px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+          非合同付款 · {r.bondType === 'warranty' ? '质保金' : '履约保证金'}
+        </span>
+      ) : (
+        <span className="inline-block px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">按合同付款</span>
+      ),
+    },
     { key: 'contractNo', title: '合同编号', width: '140px' },
     {
       key: 'contractName', title: '合同名称',
@@ -341,7 +481,7 @@ export default function PaymentRequestPage() {
         <div className="flex items-center gap-1 whitespace-nowrap">
           {r.status === 'draft' && (
             <>
-              <TextButton onClick={() => openEdit(r)}>编辑</TextButton>
+              <TextButton onClick={() => (r.paymentKind === 'non_contract' ? openNcEdit(r) : openEdit(r))}>编辑</TextButton>
               <TextButton onClick={() => handleSubmit(r)}>提交</TextButton>
             </>
           )}
@@ -352,7 +492,12 @@ export default function PaymentRequestPage() {
             </>
           )}
           <TextButton
-            onClick={() => { setEditing(null); setForm({ ...r }); setModalOpen(true); }}
+            onClick={() => {
+              if (r.paymentKind === 'non_contract') { openNcDetail(r); return; }
+              setEditing(null);
+              setForm({ ...r });
+              setModalOpen(true);
+            }}
           >
             详情
           </TextButton>
@@ -374,7 +519,7 @@ export default function PaymentRequestPage() {
         <SearchBar
           onSearch={() => setApplied({ ...f })}
           onReset={() => {
-            const empty = { paymentNo: '', contractKw: '', contractType: '', agentKw: '', expenseDepartment: '', status: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '' };
+            const empty = { paymentNo: '', contractKw: '', contractType: '', agentKw: '', expenseDepartment: '', status: '', paymentKind: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '' };
             setF(empty); setApplied(empty);
           }}
         >
@@ -396,6 +541,14 @@ export default function PaymentRequestPage() {
             label="状态" type="select" value={f.status} onChange={(v) => setF({ ...f, status: v })}
             options={Object.entries(PAYMENT_REQUEST_STATUS_LABELS).map(([value, label]) => ({ value, label }))}
           />
+          <SearchField
+            label="付款类型" type="select" value={f.paymentKind} onChange={(v) => setF({ ...f, paymentKind: v })}
+            options={[
+              { value: '', label: '全部' },
+              { value: 'contract', label: '按合同付款' },
+              { value: 'non_contract', label: '非合同付款' },
+            ]}
+          />
           <SearchField label="申请日期从" type="date" value={f.dateFrom} onChange={(v) => setF({ ...f, dateFrom: v })} />
           <SearchField label="至" type="date" value={f.dateTo} onChange={(v) => setF({ ...f, dateTo: v })} />
           <SearchField label="金额≥" placeholder="最低金额" value={f.amountMin} onChange={(v) => setF({ ...f, amountMin: v })} width="w-[130px]" />
@@ -405,10 +558,13 @@ export default function PaymentRequestPage() {
         {/* 操作按钮区 */}
         <div className="flex items-center justify-between mb-3">
           <div className="text-sm text-slate-500 flex items-center gap-2">
-            <span>共 {filteredData.length} 笔付款申请（仅限「自办展/合办展 + 代理合同」按合同金额比例付款）</span>
+            <span>共 {filteredData.length} 笔付款申请（按合同付款=自办展/合办展+代理合同比例付款；非合同付款=履约评价通过合同的质保金/履约保证金）</span>
             <FeatureHelpButton content={PROCUREMENT_HELP.paymentRequest} />
           </div>
-          <PrimaryButton onClick={openAdd}>+ 新增付款申请</PrimaryButton>
+          <div className="flex items-center gap-2">
+            <DefaultButton onClick={openNcAdd}>+ 非合同付款</DefaultButton>
+            <PrimaryButton onClick={openAdd}>+ 新增付款申请</PrimaryButton>
+          </div>
         </div>
 
         {/* 数据表格 */}
@@ -648,6 +804,228 @@ export default function PaymentRequestPage() {
           </div>
         )}
       </Modal>
+      {/* 🆕 非合同付款弹窗 */}
+      <Modal
+        open={ncModalOpen}
+        onClose={() => setNcModalOpen(false)}
+        title={
+          (() => {
+            const isNcDetail = !ncEditing && !!ncForm.id && ncForm.status !== 'draft';
+            return isNcDetail ? '非合同付款详情' : ncEditing ? '编辑非合同付款（草稿）' : '非合同付款申请';
+          })()
+        }
+        size="lg"
+        footer={
+          (() => {
+            const isNcDetail = !ncEditing && !!ncForm.id && ncForm.status !== 'draft';
+            return isNcDetail ? (
+              <div className="flex justify-end gap-2">
+                <DefaultButton onClick={() => setNcModalOpen(false)}>关闭</DefaultButton>
+              </div>
+            ) : (
+              <div className="flex justify-end gap-2">
+                <DefaultButton onClick={() => setNcModalOpen(false)}>取消</DefaultButton>
+                <DefaultButton onClick={() => saveNonContract(false)}>保存草稿</DefaultButton>
+                <PrimaryButton onClick={() => saveNonContract(true)}>提交审批</PrimaryButton>
+              </div>
+            );
+          })()
+        }
+      >
+        <div className="space-y-5">
+          {/* ===== 一、选择合同（履约评价已通过） ===== */}
+          <div>
+            <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
+              一、选择合同（招采类/非招采类中勾选履约评价且履约评估已审批通过）
+            </div>
+            {(() => {
+              const isNcDetail = !ncEditing && !!ncForm.id && ncForm.status !== 'draft';
+              const selContract = nonContractCandidates.find((c) => c.id === ncForm.contractId);
+              return (
+                <>
+                  <div className="flex items-center gap-2 mb-2">
+                    <DefaultButton onClick={() => setNcPickerOpen(true)} disabled={isNcDetail || !!ncEditing}>
+                      🔍 {ncForm.contractId ? '重新选择合同' : '选择合同'}
+                    </DefaultButton>
+                    {ncForm.contractId && !selContract && (
+                      <span className="text-xs text-slate-400">（当前关联合同不在候选列表中，仅展示）</span>
+                    )}
+                  </div>
+                  {ncForm.contractId && (
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-4 py-3">
+                      <div className="text-sm font-semibold text-emerald-700 mb-2">📄 合同基本信息（自动带出）</div>
+                      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[13px]">
+                        <div className="text-slate-600">合同编号：<b className="font-mono text-indigo-600">{ncForm.contractNo || '-'}</b></div>
+                        <div className="text-slate-600">合同性质：<b className="text-slate-800">{selContract?.contractNature === 'procurement' ? '招采类' : selContract ? '非招采类' : '-'}</b></div>
+                        <div className="col-span-2 text-slate-600">合同名称：<b className="text-slate-800">{ncForm.contractName || '-'}</b></div>
+                        <div className="text-slate-600">供应商单位：<b className="text-slate-800">{ncForm.counterpartyName || '-'}</b></div>
+                        <div className="text-slate-600">合同金额：<b className="text-indigo-700">{fmt(ncForm.contractAmount)}</b></div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+
+          {/* ===== 二、付款信息 ===== */}
+          <div>
+            <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>二、付款信息
+            </div>
+            {(() => {
+              const isNcDetail = !ncEditing && !!ncForm.id && ncForm.status !== 'draft';
+              const bondCards: { value: 'warranty' | 'performance_bond'; name: string; desc: string }[] = [
+                { value: 'performance_bond', name: '履约保证金', desc: '合同勾选的履约评价类型' },
+                { value: 'warranty', name: '质保金', desc: '质保期结束后支付' },
+              ];
+              return (
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="col-span-3">
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">付款类型（单选）<span className="text-red-500">*</span></label>
+                    <div className="grid grid-cols-2 gap-3">
+                      {bondCards.map((b) => (
+                        <button
+                          key={b.value}
+                          type="button"
+                          disabled={isNcDetail}
+                          onClick={() => updateNc({ bondType: b.value })}
+                          className={`text-left px-3 py-2.5 rounded-lg border transition-all ${
+                            ncForm.bondType === b.value
+                              ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-400'
+                              : 'border-slate-200 bg-white hover:border-indigo-300'
+                          } ${isNcDetail ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
+                        >
+                          <div className="text-sm font-semibold text-slate-800">{b.name}</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">{b.desc}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-slate-700">付款金额（元）<span className="text-red-500">*</span></label>
+                    <input
+                      type="number" min="0" step="0.01"
+                      disabled={isNcDetail || !ncForm.contractId}
+                      value={ncForm.requestAmount ?? ''}
+                      onChange={(e) => updateNc({ requestAmount: e.target.value === '' ? undefined : Number(e.target.value) })}
+                      placeholder="直接填写本次付款金额"
+                      className="w-full h-9 px-3 border border-slate-300 rounded-lg text-sm font-semibold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-slate-700">支出部门</label>
+                    <Select
+                      value={ncForm.expenseDepartment || ''}
+                      onChange={(e) => updateNc({ expenseDepartment: e.target.value || undefined })}
+                      disabled={isNcDetail}
+                      options={[{ value: '', label: '请选择' }, ...EXPENSE_DEPARTMENTS.map((d) => ({ value: d, label: d }))]}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-slate-700">费用类型</label>
+                    <Input
+                      value={ncForm.expenseType || ''}
+                      onChange={(e) => updateNc({ expenseType: e.target.value })}
+                      disabled={isNcDetail}
+                      placeholder={ncForm.bondType === 'warranty' ? '如：质保金' : '如：履约保证金'}
+                    />
+                  </div>
+                  <div className="col-span-3">
+                    <label className="block text-sm font-medium text-slate-700 mb-1">备注</label>
+                    <textarea
+                      disabled={isNcDetail}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+                      value={ncForm.remark || ''}
+                      onChange={(e) => updateNc({ remark: e.target.value })}
+                      placeholder="付款说明、付款条件等"
+                    />
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* ===== 三、付款说明材料 ===== */}
+          <div>
+            <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>三、付款说明材料
+            </div>
+            <div className="rounded-lg border border-slate-200 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-3 py-2 text-left w-[140px]">附件类型</th>
+                    <th className="px-3 py-2 text-left">附件</th>
+                    <th className="px-3 py-2 text-center w-[100px]">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-t border-slate-100">
+                    <td className="px-3 py-2 font-medium text-slate-700">{PAYMENT_ATTACHMENT_TYPE_LABELS.payment_material}</td>
+                    <td className="px-3 py-2">
+                      {(() => {
+                        const isNcDetail = !ncEditing && !!ncForm.id && ncForm.status !== 'draft';
+                        return (ncForm.attachments || []).length === 0 ? (
+                          <span className="text-slate-400">-</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {(ncForm.attachments || []).map((a) => (
+                              <span key={a.file.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-indigo-50 border border-indigo-100 text-xs text-indigo-700">
+                                📄 {a.file.fileName}（{fmtSize(a.file.fileSize)}）
+                                {!isNcDetail && (
+                                  <button onClick={() => updateNc({ attachments: (ncForm.attachments || []).filter((x) => x.file.id !== a.file.id) })} className="text-red-400 hover:text-red-600">✕</button>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      {(() => {
+                        const isNcDetail = !ncEditing && !!ncForm.id && ncForm.status !== 'draft';
+                        if (isNcDetail) return <span className="text-slate-300 text-xs">只读</span>;
+                        return (
+                          <>
+                            <button onClick={() => ncFileRef.current?.click()} className="text-indigo-600 hover:text-indigo-700 text-sm font-medium">⬆ 上传</button>
+                            <input ref={ncFileRef} type="file" multiple className="hidden" onChange={handleNcUpload} />
+                          </>
+                        );
+                      })()}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-1.5 text-xs text-slate-400">
+              付款说明材料：保证金收付凭证、履约评估报告等证明材料，最多 5 个；文件保存在浏览器本地（演示原型）
+            </div>
+          </div>
+
+          {/* 审批信息（详情时展示） */}
+          {(() => {
+            const isNcDetail = !ncEditing && !!ncForm.id && ncForm.status !== 'draft';
+            return (isNcDetail && (ncForm.approveTime || ncForm.approveRemark)) ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-[13px]">
+                <div className="text-slate-600">审批人：<b className="text-slate-800">{ncForm.approver || '-'}</b>　审批时间：{ncForm.approveTime || '-'}</div>
+                {ncForm.approveRemark && <div className="text-slate-600 mt-1">审批意见：{ncForm.approveRemark}</div>}
+              </div>
+            ) : null;
+          })()}
+        </div>
+      </Modal>
+
+      {/* 🆕 合同选择弹框（非合同付款专用） */}
+      <ContractPickerModal
+        open={ncPickerOpen}
+        onClose={() => setNcPickerOpen(false)}
+        contracts={nonContractCandidates}
+        evaluationRecords={evaluationRecords}
+        selectedId={ncForm.contractId || null}
+        onConfirm={handleNcContractConfirm}
+      />
     </Card>
   );
 }
