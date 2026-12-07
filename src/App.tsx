@@ -57,6 +57,7 @@ import ProcurementDemandLedgerPage from "@/pages/Procurement/ProcurementDemandLe
 import ProcurementBiddingLedgerPage from "@/pages/Procurement/ProcurementBiddingLedgerPage";
 import ContractLedgerPage from "@/pages/Procurement/ContractLedgerPage";
 import ContractIncomeLedgerPage from "@/pages/Procurement/ContractIncomeLedgerPage";
+import ContractExpenseLedgerPage from "@/pages/Procurement/ContractExpenseLedgerPage";
 import ContractProcurementPage from "@/pages/Procurement/ContractProcurementPage";
 import ContractNonProcurementPage from "@/pages/Procurement/ContractNonProcurementPage";
 import ContractExhibitionPage from "@/pages/Procurement/ContractExhibitionPage";
@@ -173,6 +174,7 @@ export default function App() {
           <Route path="procurement/demand-ledger" element={<ProcurementDemandLedgerPage />} />
           <Route path="procurement/contract" element={<ContractLedgerPage />} />
           <Route path="procurement/contract-income" element={<ContractIncomeLedgerPage />} />
+          <Route path="procurement/contract-expense" element={<ContractExpenseLedgerPage />} />
           <Route path="procurement/contract-procurement" element={<ContractProcurementPage />} />
           <Route path="procurement/contract-non-procurement" element={<ContractNonProcurementPage />} />
           <Route path="procurement/contract-exhibition" element={<ContractExhibitionPage />} />

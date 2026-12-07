@@ -65,6 +65,7 @@ const menuItems: MenuItem[] = [
         ]},
         { title: '合同台账', path: '/procurement/contract' },
         { title: '收入合同台账', path: '/procurement/contract-income' },
+        { title: '支出合同台账', path: '/procurement/contract-expense' },
         { title: '合同归档', path: '/procurement/contract-archive' },
         { title: '合同履约评估', path: '/procurement/contract-performance' },
         { title: '履约评估记录', path: '/procurement/contract-eval-record' },
