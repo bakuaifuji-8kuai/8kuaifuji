@@ -1695,8 +1695,28 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 30,
+      version: 31,
       migrate: (persistedState: any, version: number) => {
+        if (version < 31) {
+          // v30→v31：非合同付款演示数据补齐 —— 注入勾选履约评价的 2 份合同（质保金/履约保证金）+ 已审批通过的合约履约评估记录；
+          // 同时把旧缓存里的 ER-DEMO2-CP1（pending 旧版）以 mock 最新版（approved）排重覆盖，保证老用户 HT-DEMO2-10 也可选
+          const PERF_CONTRACT_IDS = ['HT-DEMO2-17', 'HT-DEMO2-18'];
+          const PERF_RECORD_IDS = ['ER-DEMO2-CP1', 'ER-DEMO2-CP2', 'ER-DEMO2-CP3'];
+          const newPerfContracts = SUPPLEMENT_DEMO_DATA.contractLedgers.filter((c) => PERF_CONTRACT_IDS.includes(c.id));
+          persistedState.contractLedgers = [
+            ...((persistedState.contractLedgers as any[]) || []).filter(
+              (c) => !newPerfContracts.some((m) => m.id === c.id),
+            ),
+            ...newPerfContracts,
+          ];
+          const newPerfRecords = SUPPLEMENT_DEMO_DATA.evaluationRecords.filter((r) => PERF_RECORD_IDS.includes(r.id));
+          persistedState.evaluationRecords = [
+            ...((persistedState.evaluationRecords as any[]) || []).filter(
+              (r) => !newPerfRecords.some((m) => m.id === r.id),
+            ),
+            ...newPerfRecords,
+          ];
+        }
         if (version < 30) {
           // v29→v30：🆕 付款申请 + 代理商档案新模块 —— 注入测试数据（代理商→代理合同→付款申请链路完整）
           persistedState.supplierAgents = MOCK_SUPPLIER_AGENTS;

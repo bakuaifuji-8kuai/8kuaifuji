@@ -729,6 +729,35 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     guaranteeEvaluation: { isOpen: false }, assessmentManagement: ['single_project'], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
   },
+  // ---- 非合同付款演示 ×2（勾选履约评价 + 履约评估已审批通过，付款申请「非合同付款」可选）----
+  {
+    id: 'HT-DEMO2-17', contractId: 'HT-DEMO2-17', contractNo: 'HT-202610017', contractName: '展馆数字显示设备采购与维保服务合同（质保金）',
+    contractNature: 'non_procurement', category: 'exhibition_service', contractType: 'non_engineering_service', formation: 'exhibition_venue',
+    isModelText: true, handlingDepartment: '信息技术部', handler: '孙七', handlerContact: '0731-88880011',
+    counterpartyName: '星光显示技术', counterpartyContact: '许经理', supplierId: 'SUP008',
+    mainContent: '主馆与登录厅数字显示设备采购及展期驻场维保',
+    signingDate: '2026-09-20', effectiveDate: '2026-09-25', terminationDate: '2027-09-24', endDate: '2027-09-24', expireDate: '2027-09-24',
+    amount: 560000, paidAmountBase: 28, businessCategory: 'expense', status: 'active',
+    guaranteeEvaluation: { isOpen: true, guaranteeType: '质保金' }, assessmentManagement: [], yearlyEvaluation: false,
+    enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
+    contractEvaluations: [
+      { id: 'CE-DEMO2-17-1', kind: 'contract_performance', templateId: 'CP-SIMPLIFIED', templateName: '合约履约评估（简化版）', frequency: 'contract_end', nextRemindDate: '2027-08-31', advanceDays: 15, remark: '合同到期前履约评价', createTime: '2026-09-25 10:00:00' },
+    ],
+  },
+  {
+    id: 'HT-DEMO2-18', contractId: 'HT-DEMO2-18', contractNo: 'HT-202610018', contractName: '展馆安消防系统年度维保合同（履约保证金）',
+    contractNature: 'procurement', category: 'procurement', contractType: 'non_engineering', formation: 'state_owned_direct',
+    winningDate: '2026-08-18', isModelText: false, demandDepartment: '安保部', handlingDepartment: '采购管理部', handler: '郑十', handlerContact: '0731-88880015',
+    counterpartyName: '西部材料科技', counterpartyContact: '赵工', supplierId: 'SUP004',
+    mainContent: '安消防系统年度巡检维保与耗材更换',
+    signingDate: '2026-08-20', effectiveDate: '2026-08-25', terminationDate: '2027-08-24', endDate: '2027-08-24', expireDate: '2027-08-24',
+    amount: 320000, paidAmountBase: 16, businessCategory: 'expense', status: 'active',
+    guaranteeEvaluation: { isOpen: true, guaranteeType: '履约保证金' }, assessmentManagement: [], yearlyEvaluation: false,
+    enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
+    contractEvaluations: [
+      { id: 'CE-DEMO2-18-1', kind: 'contract_performance', templateId: 'CP-SIMPLIFIED', templateName: '合约履约评估（简化版）', frequency: 'contract_end', nextRemindDate: '2027-07-31', advanceDays: 15, remark: '合同到期前履约评价', createTime: '2026-08-25 10:00:00' },
+    ],
+  },
   // ---- 已终止 ×3（配合归档三状态）----
   {
     id: 'HT-DEMO2-AR1', contractId: 'HT-DEMO2-AR1', contractNo: 'HT-202500AR1', contractName: '2025 展会空调租赁服务合同（待归档）',
@@ -1107,6 +1136,36 @@ export const SUPPLEMENT_EVALUATION_RECORDS: EvaluationRecord[] = [
       { approver: '李总', action: 'approved', time: '2026-10-12 10:30:00', comment: '三季度合同履约合格，同意通过' },
     ],
     remark: '三季度合同履约合格，已审批通过（非合同付款取数依据）',
+  },
+  {
+    id: 'ER-DEMO2-CP2',
+    templateId: 'CP-SIMPLIFIED', templateName: '合约履约评估（简化版）',
+    supplierId: 'SUP008', supplierName: '星光显示技术',
+    contractId: 'HT-DEMO2-17', contractNo: 'HT-202610017', projectName: '展馆数字显示设备采购与维保服务合同（履约评估）',
+    type: 'contract_performance', evaluator: '孙七', applyDept: '信息技术部',
+    evaluationDate: '2026-11-05', evaluationDateStart: '2026-09-25', evaluationDateEnd: '2026-10-31',
+    totalScore: 100, result: 'pass', status: 'approved',
+    scores: [],
+    approvalHistory: [
+      { approver: '孙七', action: 'pending', time: '2026-11-05 15:00:00' },
+      { approver: '李总', action: 'approved', time: '2026-11-07 09:40:00', comment: '设备运行稳定，维保响应及时，同意通过' },
+    ],
+    remark: '设备维保履约合格，已审批通过（非合同付款质保金取数依据）',
+  },
+  {
+    id: 'ER-DEMO2-CP3',
+    templateId: 'CP-SIMPLIFIED', templateName: '合约履约评估（简化版）',
+    supplierId: 'SUP004', supplierName: '西部材料科技',
+    contractId: 'HT-DEMO2-18', contractNo: 'HT-202610018', projectName: '展馆安消防系统年度维保合同（履约评估）',
+    type: 'contract_performance', evaluator: '郑十', applyDept: '采购管理部',
+    evaluationDate: '2026-11-18', evaluationDateStart: '2026-08-25', evaluationDateEnd: '2026-11-15',
+    totalScore: 100, result: 'pass', status: 'approved',
+    scores: [],
+    approvalHistory: [
+      { approver: '郑十', action: 'pending', time: '2026-11-18 11:00:00' },
+      { approver: '李总', action: 'approved', time: '2026-11-20 14:20:00', comment: '巡检按计划执行，耗材更换及时，同意通过' },
+    ],
+    remark: '安消防维保履约合格，已审批通过（非合同付款履约保证金取数依据）',
   },
 ];
 
