@@ -106,6 +106,8 @@ export default function PaymentRequestPage() {
     return [...paymentRequests]
       .sort((a, b) => (b.createTime || '').localeCompare(a.createTime || ''))
       .filter((r) => {
+        // 🆕 合同付款申请（contract_general）在独立页面展示，本页（自办展付款申请）不显示
+        if (r.paymentKind === 'contract_general') return false;
         if (applied.paymentNo && !r.paymentNo.toLowerCase().includes(applied.paymentNo.toLowerCase())) return false;
         if (applied.contractKw) {
           const kw = applied.contractKw.toLowerCase();

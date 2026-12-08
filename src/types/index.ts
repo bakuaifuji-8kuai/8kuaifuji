@@ -2478,8 +2478,8 @@ export interface PaymentRequest {
   summary?: string;               // 合同摘要
   remark?: string;                // 备注
   attachments?: PaymentAttachment[]; // 付款说明材料（合同付款条款/进度确认单/结算单等）
-  /** 🆕 付款类型：contract=按合同付款（默认，比例付款）；non_contract=非合同付款（履约评价通过的合同，质保金/履约保证金） */
-  paymentKind?: 'contract' | 'non_contract';
+  /** 🆕 付款类型：contract=按合同付款（自办展代理合同比例付款）；non_contract=非合同付款（质保金/履约保证金）；contract_general=合同付款申请（招采/非招采支出类执行中合同，比例付款） */
+  paymentKind?: 'contract' | 'non_contract' | 'contract_general';
   /** 🆕 非合同付款的保证金类型：warranty=质保金；performance_bond=履约保证金 */
   bondType?: 'warranty' | 'performance_bond';
   totalAppliedAmount?: number;    // 累计申请付款（保存时自动聚合该合同全部已提交申请，含本笔）

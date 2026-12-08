@@ -7,20 +7,23 @@ import type { ContractLedger, EvaluationRecord } from '@/types';
 interface ContractPickerModalProps {
   open: boolean;
   onClose: () => void;
-  /** 🆕 候选合同：招采类/非招采类中勾选了履约评价（guaranteeEvaluation.isOpen）且履约评估记录已审批通过（外部先过滤好） */
+  /** 候选合同（外部先过滤好）：performance 模式=勾选履约评价且评估通过；general 模式=招采/非招采中资金流出且执行中 */
   contracts: ContractLedger[];
-  /** 履约评估记录（用于弹框内展示每份合同的最新评估状态） */
-  evaluationRecords: EvaluationRecord[];
+  /** 履约评估记录（performance 模式用于展示每份合同的最新评估状态；general 模式可省略） */
+  evaluationRecords?: EvaluationRecord[];
   /** 已经选中的合同 id */
   selectedId: string | null;
   /** 确认选择，返回选中的合同 id（单选） */
   onConfirm: (id: string | null) => void;
   title?: string;
+  /** 🆕 弹框模式：performance=非合同付款（履约评价视角，默认，向后兼容）；general=合同付款申请（支出类执行中合同） */
+  mode?: 'performance' | 'general';
 }
 
 /**
- * 合同选择弹框（非合同付款专用，单选）：
- * 候选 = 勾选了履约评价 且 履约评估记录（contract_performance）已审批通过的合同；
+ * 合同选择弹框（单选）：
+ * - performance 模式（默认）：候选 = 勾选了履约评价 且 履约评估记录（contract_performance）已审批通过的合同
+ * - general 模式：候选 = 招采/非招采中资金流向为流出（支出）且执行中的合同
  * 支持关键字模糊搜索（合同编号/名称/供应商单位），表格勾选。
  */
 export default function ContractPickerModal({
@@ -31,6 +34,7 @@ export default function ContractPickerModal({
   selectedId,
   onConfirm,
   title = '选择合同（非合同付款）',
+  mode = 'performance',
 }: ContractPickerModalProps) {
   const [keyword, setKeyword] = useState('');
   const [tempSelected, setTempSelected] = useState<string | null>(selectedId);
@@ -55,11 +59,13 @@ export default function ContractPickerModal({
     });
   }, [contracts, keyword]);
 
-  /** 该合同最新的履约评估记录（contract_performance） */
+  /** 该合同最新的履约评估记录（contract_performance）——仅 performance 模式使用 */
   const latestPerfRecord = (contractId: string) =>
-    evaluationRecords
+    (evaluationRecords || [])
       .filter((r) => r.contractId === contractId && r.type === 'contract_performance')
       .sort((a, b) => (b.evaluationDate || '').localeCompare(a.evaluationDate || ''))[0];
+
+  const isGeneral = mode === 'general';
 
   const toggle = (id: string) => setTempSelected((prev) => (prev === id ? null : id));
 
@@ -75,7 +81,10 @@ export default function ContractPickerModal({
         <>
           <span className="text-xs text-slate-500 mr-auto">
             已选 <b className="text-indigo-600">{tempSelected ? 1 : 0}</b> 份合同
-            <span className="ml-3">候选 {contracts.length} 份（勾选履约评价且履约评估已审批通过）</span>
+            <span className="ml-3">
+              候选 {contracts.length} 份
+              {isGeneral ? '（招采/非招采中资金流向为流出且执行中）' : '（勾选履约评价且履约评估已审批通过）'}
+            </span>
           </span>
           <DefaultButton onClick={onClose}>取消</DefaultButton>
           <PrimaryButton onClick={handleConfirm}>确定</PrimaryButton>
@@ -83,10 +92,17 @@ export default function ContractPickerModal({
       }
     >
       {/* 可选范围说明 */}
-      <div className="mb-2 text-xs text-slate-500">
-        可选范围：招采类 / 非招采类合同中，<b className="text-slate-700">勾选了「履约评价(保证金/质保金)」</b>且
-        <b className="text-slate-700">履约评估记录中已有审批通过记录</b> 的合同
-      </div>
+      {isGeneral ? (
+        <div className="mb-2 text-xs text-slate-500">
+          可选范围：<b className="text-slate-700">招采类 / 非招采类合同</b>中，
+          <b className="text-slate-700">资金流向为流出（支出）</b>且<b className="text-slate-700">状态为执行中</b> 的合同
+        </div>
+      ) : (
+        <div className="mb-2 text-xs text-slate-500">
+          可选范围：招采类 / 非招采类合同中，<b className="text-slate-700">勾选了「履约评价(保证金/质保金)」</b>且
+          <b className="text-slate-700">履约评估记录中已有审批通过记录</b> 的合同
+        </div>
+      )}
       {/* 搜索 */}
       <div className="mb-3 relative">
         <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
@@ -108,15 +124,29 @@ export default function ContractPickerModal({
               <th className="py-2.5 text-left border-b border-[#ebeef5] text-slate-600">合同编号</th>
               <th className="py-2.5 text-left border-b border-[#ebeef5] text-slate-600">合同名称</th>
               <th className="py-2.5 text-left border-b border-[#ebeef5] text-slate-600">供应商单位</th>
-              <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">履约评价类型</th>
-              <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">评估状态</th>
+              {isGeneral ? (
+                <>
+                  <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">合同性质</th>
+                  <th className="py-2.5 text-right border-b border-[#ebeef5] text-slate-600">合同金额</th>
+                  <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">状态</th>
+                </>
+              ) : (
+                <>
+                  <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">履约评价类型</th>
+                  <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">评估状态</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
-                  {keyword ? '没有匹配的合同' : '暂无可选合同（需勾选履约评价且履约评估已审批通过）'}
+                <td colSpan={isGeneral ? 7 : 6} className="py-8 text-center text-slate-400 text-xs">
+                  {keyword
+                    ? '没有匹配的合同'
+                    : isGeneral
+                      ? '暂无可选合同（需为招采/非招采中资金流向为流出且执行中的合同）'
+                      : '暂无可选合同（需勾选履约评价且履约评估已审批通过）'}
                 </td>
               </tr>
             )}
@@ -150,14 +180,40 @@ export default function ContractPickerModal({
                   <td className="py-2 text-slate-700">
                     <span className="block max-w-[160px] truncate" title={c.counterpartyName}>{c.counterpartyName || '-'}</span>
                   </td>
-                  <td className="py-2 text-center">
-                    <span className="px-2 py-0.5 rounded text-xs bg-indigo-50 text-indigo-600">{bondLabel}</span>
-                  </td>
-                  <td className="py-2 text-center">
-                    <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-600">
-                      {perf ? '已审批通过' : '已审批通过'}
-                    </span>
-                  </td>
+                  {isGeneral ? (
+                    <>
+                      <td className="py-2 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded text-xs ${
+                            c.contractNature === 'procurement'
+                              ? 'bg-blue-50 text-blue-600'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {c.contractNature === 'procurement' ? '招采' : '非招采'}
+                        </span>
+                      </td>
+                      <td className="py-2 text-right text-slate-700">
+                        ¥{(c.amount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-2 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-600">
+                          {c.status === 'active' ? '执行中' : c.status === 'approved' ? '已生效' : c.status}
+                        </span>
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="py-2 text-center">
+                        <span className="px-2 py-0.5 rounded text-xs bg-indigo-50 text-indigo-600">{bondLabel}</span>
+                      </td>
+                      <td className="py-2 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-600">
+                          {perf ? '已审批通过' : '已审批通过'}
+                        </span>
+                      </td>
+                    </>
+                  )}
                 </tr>
               );
             })}

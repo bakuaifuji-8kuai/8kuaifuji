@@ -1695,8 +1695,19 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 31,
+      version: 32,
       migrate: (persistedState: any, version: number) => {
+        if (version < 32) {
+          // v31→v32：🆕 合同付款申请（招采/非招采支出类执行中合同按比例付款）——注入 contract_general 演示单（挂 HT-DEMO2-10/11/17/18），老缓存按 id 排重拼接
+          const CG_DEMO_IDS = ['PR-CG-101', 'PR-CG-102', 'PR-CG-103', 'PR-CG-104'];
+          const newCgRequests = MOCK_PAYMENT_REQUESTS.filter((r) => CG_DEMO_IDS.includes(r.id));
+          persistedState.paymentRequests = [
+            ...((persistedState.paymentRequests as any[]) || []).filter(
+              (r) => !newCgRequests.some((m) => m.id === r.id),
+            ),
+            ...newCgRequests,
+          ];
+        }
         if (version < 31) {
           // v30→v31：非合同付款演示数据补齐 —— 注入勾选履约评价的 2 份合同（质保金/履约保证金）+ 已审批通过的合约履约评估记录；
           // 同时把旧缓存里的 ER-DEMO2-CP1（pending 旧版）以 mock 最新版（approved）排重覆盖，保证老用户 HT-DEMO2-10 也可选
