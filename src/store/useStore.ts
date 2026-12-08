@@ -1695,8 +1695,19 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 32,
+      version: 33,
       migrate: (persistedState: any, version: number) => {
+        if (version < 33) {
+          // v32→v33：合同付款申请演示数据扩充 —— 新增 8 条 contract_general 演示单（PR-CG-105~112，覆盖招采/非招采、待审批/已通过/已驳回/草稿四态），老缓存按 id 排重拼接
+          const CG_DEMO_IDS_V33 = ['PR-CG-105', 'PR-CG-106', 'PR-CG-107', 'PR-CG-108', 'PR-CG-109', 'PR-CG-110', 'PR-CG-111', 'PR-CG-112'];
+          const newCgRequestsV33 = MOCK_PAYMENT_REQUESTS.filter((r) => CG_DEMO_IDS_V33.includes(r.id));
+          persistedState.paymentRequests = [
+            ...((persistedState.paymentRequests as any[]) || []).filter(
+              (r) => !newCgRequestsV33.some((m) => m.id === r.id),
+            ),
+            ...newCgRequestsV33,
+          ];
+        }
         if (version < 32) {
           // v31→v32：🆕 合同付款申请（招采/非招采支出类执行中合同按比例付款）——注入 contract_general 演示单（挂 HT-DEMO2-10/11/17/18），老缓存按 id 排重拼接
           const CG_DEMO_IDS = ['PR-CG-101', 'PR-CG-102', 'PR-CG-103', 'PR-CG-104'];
