@@ -72,4 +72,6 @@ export const SERIAL_CONFIG = {
   ARCHIVE: { prefix: 'CA', includeDay: false, seqLength: 4 },
   // 付款申请：FK + YYYYMMDD + 3位
   PAYMENT: { prefix: 'FK', includeDay: true, seqLength: 3 },
+  // 费用报销付款申请：BX + YYYYMMDD + 3位
+  REIMBURSE: { prefix: 'BX', includeDay: true, seqLength: 3 },
 } as const;

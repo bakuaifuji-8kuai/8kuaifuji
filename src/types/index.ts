@@ -2491,6 +2491,114 @@ export interface PaymentRequest {
   approveRemark?: string;
 }
 
+// ==================== 费用报销付款申请 ====================
+
+/** 报销类型（模板）：差旅费 / 业务招待费 / 办公费 / 后勤费（配置化，可扩展） */
+export type ReimburseType = 'travel' | 'hospitality' | 'office' | 'logistics';
+
+export const REIMBURSE_TYPE_LABELS: Record<ReimburseType, string> = {
+  travel: '差旅费',
+  hospitality: '业务招待费',
+  office: '办公费',
+  logistics: '后勤费',
+};
+
+/** 报销单审批状态（与付款申请审批流一致） */
+export type ReimburseStatus = 'draft' | 'pending' | 'approved' | 'rejected';
+
+export const REIMBURSE_STATUS_LABELS: Record<ReimburseStatus, string> = {
+  draft: '草稿',
+  pending: '审批中',
+  approved: '已通过',
+  rejected: '已驳回',
+};
+
+/** 收款对象：员工（报销人本人）/ 供应商 */
+export type ReimbursePayeeKind = 'employee' | 'supplier';
+
+/** 差旅 · 长途交通票明细行 */
+export interface TravelTicketItem {
+  id: string;
+  departDate: string;      // 出发日期
+  arriveDate: string;      // 到达日期
+  from: string;            // 出发地点
+  to: string;              // 到达地点
+  vehicle: string;         // 交通工具：飞机/高铁/火车/汽车/轮船/其他
+  tax: number;             // 税金
+  amount: number;          // 金额(含税)
+}
+
+/** 差旅 · 住宿费用明细行 */
+export interface HotelItem {
+  id: string;
+  isSpecialInvoice: boolean; // 是否开出增值税专用发票
+  tax: number;               // 税金
+  amount: number;            // 住宿金额(含税)
+}
+
+/** 差旅 · 出差补贴明细行（金额支持自动试算 + 手改） */
+export interface AllowanceItem {
+  id: string;
+  mealAllowance: number;            // 伙食补贴(人/天)
+  localTransportAllowance: number;  // 市内交通补贴(人/天)
+  people: number;                   // 出差人数
+  days: number;                     // 出差天数
+  amount: number;                   // 出差补贴金额
+}
+
+/** 通用费用明细行（其他费用 / 业务招待 / 办公 / 后勤共用） */
+export interface GeneralExpenseItem {
+  id: string;
+  expenseItem: string;         // 费用项目
+  isSpecialInvoice: boolean;   // 是否开出增值税专用发票
+  tax: number;                 // 税金
+  amount: number;              // 金额(含税)
+  description?: string;        // 费用说明
+}
+
+/** 费用报销付款申请单（按报销类型模板出具分组明细） */
+export interface ExpenseReimbursement {
+  id: string;
+  reimburseNo: string;             // 单据编号（BX 前缀）
+  reimburseType: ReimburseType;
+  reimburseDate: string;           // 单据日期
+  applicant: string;               // 报销人
+  department: string;              // 报销人部门
+  company: string;                 // 报销单位
+  payeeKind: ReimbursePayeeKind;   // 收款对象
+  payeeName: string;               // 收款人
+  bankAccount?: string;            // 收款人银行账户
+  bankName?: string;               // 开户行名称
+  contactPhone?: string;           // 联系方式
+  supplierId?: string;             // 供应商（收款对象=供应商时）
+  supplierName?: string;
+  reason?: string;                 // 报销事由 / 出差事由
+  // 差旅专用
+  travelPeople?: number;           // 出差人数
+  travelDays?: number;             // 出差天数
+  // 业务招待专用
+  expenseDescription?: string;     // 费用说明（招待事由）
+  expenseBearDepartment?: string;  // 费用承担部门
+  // 明细（按模板渲染）
+  travelTickets?: TravelTicketItem[];
+  hotelItems?: HotelItem[];
+  allowanceItems?: AllowanceItem[];
+  generalItems?: GeneralExpenseItem[];
+  totalAmount: number;             // 合计金额（自动汇总）
+  attachments?: PaymentAttachment[]; // 报销附件（发票/行程单/验收单等，最多 10 个）
+  remark?: string;
+  status: ReimburseStatus;
+  // 付款（审批通过后独立闭环标记，不进入合同付款申请表）
+  payStatus?: 'unpaid' | 'paid';
+  payTime?: string;
+  payer?: string;
+  // 审批
+  approver?: string;
+  approveTime?: string;
+  approveRemark?: string;
+  createTime?: string;
+}
+
 // ==================== 合同考核绑定 ====================
 
 export type ContractEvaluationFrequency =

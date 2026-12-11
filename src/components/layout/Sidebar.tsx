@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   Boxes, ArrowDownToLine, ArrowUpFromLine, Package, FileText, ChevronRight, Warehouse, RotateCcw, AlertTriangle,
   ClipboardList, Users, FileCheck, ShoppingCart, CheckSquare, ArrowRightLeft, LayoutGrid, Workflow, Award, GitBranch,
-  Banknote, UserCog, ReceiptText
+  Banknote, UserCog, ReceiptText, Wallet
 } from 'lucide-react';
 
 interface MenuChild {
@@ -72,6 +72,7 @@ const menuItems: MenuItem[] = [
       ]},
       { title: '合同付款申请', path: '/procurement/contract-payment-request', icon: ReceiptText },
       { title: '自办展付款申请', path: '/procurement/payment-request', icon: Banknote },
+      { title: '费用报销付款申请', path: '/procurement/expense-reimbursement', icon: Wallet },
       { title: '招采订单管理', path: '/procurement/contract-purchase-order' },
       { title: '供应商管理', path: '/procurement/supplier-group', children: [
         { title: '供应商列表', path: '/procurement/supplier' },

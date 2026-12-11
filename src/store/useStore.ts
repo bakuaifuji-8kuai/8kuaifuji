@@ -23,6 +23,7 @@ import type {
   EvaluationTemplate, EvaluationRecord, EvaluationIndicator,
   // 🆕 代理商档案 + 付款申请
   SupplierAgent, PaymentRequest,
+  ExpenseReimbursement,
   // 合同提醒设置
   ContractReminderSettings,
   // 非工程类-服务独立类型（B 方案）
@@ -48,6 +49,7 @@ import {
   MOCK_PAYMENT_REQUESTS,
   MOCK_AGENT_CONTRACTS,
 } from '@/mock/biddingMockData';
+import { MOCK_EXPENSE_REIMBURSEMENTS } from '@/mock/expenseReimburseMock';
 import {
   INSPECTION_DEMO_CONTRACTS,
   INSPECTION_DEMO_DEMANDS,
@@ -405,6 +407,12 @@ interface WarehouseState {
   addPaymentRequest: (req: PaymentRequest) => void;
   updatePaymentRequest: (id: string, data: Partial<PaymentRequest>) => void;
   deletePaymentRequest: (id: string) => void;
+
+  // 🆕 费用报销付款申请（报销模板化明细，独立底座，不进合同付款申请表）
+  expenseReimbursements: ExpenseReimbursement[];
+  addExpenseReimbursement: (r: ExpenseReimbursement) => void;
+  updateExpenseReimbursement: (id: string, data: Partial<ExpenseReimbursement>) => void;
+  deleteExpenseReimbursement: (id: string) => void;
 
   // 合同归档记录（跨台账/归档板块共享）
   contractArchives: ContractArchive[];
@@ -1323,6 +1331,9 @@ export const useStore = create<WarehouseState>()(
 
   // 🆕 付款申请
   paymentRequests: MOCK_PAYMENT_REQUESTS,
+
+  // 🆕 费用报销付款申请
+  expenseReimbursements: MOCK_EXPENSE_REIMBURSEMENTS,
   setPaymentRequests: (data) => set({ paymentRequests: data }),
   addPaymentRequest: (req) => set((state) => ({
     paymentRequests: [...state.paymentRequests, req],
@@ -1332,6 +1343,17 @@ export const useStore = create<WarehouseState>()(
   })),
   deletePaymentRequest: (id) => set((state) => ({
     paymentRequests: state.paymentRequests.filter((r) => r.id !== id),
+  })),
+
+  // 🆕 费用报销付款申请
+  addExpenseReimbursement: (r) => set((state) => ({
+    expenseReimbursements: [...state.expenseReimbursements, r],
+  })),
+  updateExpenseReimbursement: (id, data) => set((state) => ({
+    expenseReimbursements: state.expenseReimbursements.map((r) => (r.id === id ? { ...r, ...data } : r)),
+  })),
+  deleteExpenseReimbursement: (id) => set((state) => ({
+    expenseReimbursements: state.expenseReimbursements.filter((r) => r.id !== id),
   })),
   // contractNature 过滤快捷方法（每次调用从 state.contractLedgers 实时 filter）
   // 注意：必须用 creator 注入的 get()，不能引用 useStore.getState()——persist 默认 merge 在
@@ -1695,8 +1717,19 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 33,
+      version: 34,
       migrate: (persistedState: any, version: number) => {
+        if (version < 34) {
+          // v33→v34：🆕 费用报销付款申请模块 —— 注入 5 条报销演示单（覆盖差旅/业务招待/办公/后勤 × 草稿/审批中/已通过/已驳回），老缓存排重拼接
+          const ER_DEMO_IDS = ['ER-20261210-001', 'ER-20261207-002', 'ER-20261205-003', 'ER-20261203-004', 'ER-20261128-005'];
+          const newErs = MOCK_EXPENSE_REIMBURSEMENTS.filter((r) => ER_DEMO_IDS.includes(r.id));
+          persistedState.expenseReimbursements = [
+            ...((persistedState.expenseReimbursements as any[]) || []).filter(
+              (r) => !newErs.some((m) => m.id === r.id),
+            ),
+            ...newErs,
+          ];
+        }
         if (version < 33) {
           // v32→v33：合同付款申请演示数据扩充 —— 新增 8 条 contract_general 演示单（PR-CG-105~112，覆盖招采/非招采、待审批/已通过/已驳回/草稿四态），老缓存按 id 排重拼接
           const CG_DEMO_IDS_V33 = ['PR-CG-105', 'PR-CG-106', 'PR-CG-107', 'PR-CG-108', 'PR-CG-109', 'PR-CG-110', 'PR-CG-111', 'PR-CG-112'];
