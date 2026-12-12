@@ -32,12 +32,13 @@ import {
  * 业务规则（一切数据皆有源）：
  * 1. 可选合同 = 招采类 + 非招采类中「资金流向为流出（businessCategory=expense）+ 状态=执行中（active）」的合同；
  *    收入合同（isSalesContract / businessCategory=income）与草稿/待审批/终止/到期合同不可选
- * 2. 选择合同后自动带出合同基本信息（编号/名称/性质/供应商单位/金额等），留存快照
- * 3. 本次申请付款 = 合同金额 × 付款比例%（双向联动：填比例算金额、填金额反算比例，保留 2 位）
- * 4. 累计申请付款 = 该合同全部已提交（待审批+已通过）申请之和（草稿不计入）
- * 5. 校验：累计申请比例不得超过 100%
- * 6. 审批流：草稿 → 提交待审批 → 通过/驳回（复用付款申请审批流）
- * 7. 数据底座与自办展付款申请共用 paymentRequests，本页面单据 paymentKind='contract_general'，两页列表互不干扰
+ * 2. 选择合同后自动带出合同基本信息（编号/名称/性质/供应商单位/金额/敞口标记等），留存快照；
+ *    对方收款银行账号优先从合同「对方收款信息」带出，合同未填则本单手填
+ * 3. 本次付款金额直接填写；敞口合同（isOpenAmount=true）支付金额可超过合同总金额，
+ *    非敞口合同累计付款不得超过合同总金额（保存/提交时双重校验）
+ * 4. 累计付款金额 = 该合同已审批通过（approved）付款申请合计（与支出台账已支付口径一致）+ 本单金额
+ * 5. 审批流：草稿 → 提交待审批 → 通过/驳回（复用付款申请审批流）
+ * 6. 数据底座与自办展付款申请共用 paymentRequests，本页面单据 paymentKind='contract_general'，两页列表互不干扰
  *
  * ⚠️ 本为 COS 静态演示原型：数据保存在浏览器 localStorage，仅同浏览器同源演示。
  */
@@ -136,20 +137,20 @@ export default function ContractPaymentRequestPage() {
 
   const update = (patch: Partial<PaymentRequest>) => setForm((p) => ({ ...p, ...patch }));
 
-  /** 该合同「已提交」申请的累计金额/比例（待审批+已通过；草稿不计；编辑时排除本单自身） */
-  const committedTotals = (contractId: string, excludeId?: string) => {
-    const list = paymentRequests.filter(
-      (r) => r.contractId === contractId && r.id !== excludeId && (r.status === 'pending' || r.status === 'approved'),
-    );
-    return {
-      amount: list.reduce((s, r) => s + (r.requestAmount || 0), 0),
-      percent: list.reduce((s, r) => s + (r.paidPercent || 0), 0),
-    };
+  /** 该合同「已审批通过」付款申请的累计付款金额（与支出台账已支付口径一致；编辑时排除本单自身） */
+  const committedAmountOf = (contractId: string, excludeId?: string) => {
+    return paymentRequests
+      .filter((r) => r.contractId === contractId && r.id !== excludeId && r.status === 'approved')
+      .reduce((s, r) => s + (r.requestAmount || 0), 0);
   };
+
+  /** 合同是否敞口（付款金额可超过合同总金额） */
+  const isOpenAmountOf = (contractId?: string) =>
+    !!contractLedgers.find((c) => c.id === contractId)?.isOpenAmount;
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ paymentKind: 'contract_general', paidPercent: undefined, requestAmount: undefined });
+    setForm({ paymentKind: 'contract_general', requestAmount: undefined });
     setModalOpen(true);
   };
 
@@ -166,13 +167,13 @@ export default function ContractPaymentRequestPage() {
     setModalOpen(true);
   };
 
-  /** 合同选择弹框确认 → 自动带出合同基本信息（快照） */
+  /** 合同选择弹框确认 → 自动带出合同基本信息（快照）+ 对方收款信息 */
   const handleContractConfirm = (id: string | null) => {
     setPickerOpen(false);
     if (editing) return; // 详情/编辑态不允许换合同
     const c = payableContracts.find((x) => x.id === id);
     if (!c) {
-      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '' });
+      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptBankAccount: '' });
       return;
     }
     update({
@@ -185,26 +186,16 @@ export default function ContractPaymentRequestPage() {
       counterpartyContact: c.counterpartyContact || '',
       contractAmount: c.amount,
       summary: c.mainContent || '',
-      // 切换合同后清掉金额相关（重新填比例）
-      paidPercent: undefined,
+      // 对方收款银行账号：优先从合同对方收款信息带出（合同未填则本单手填）
+      receiptBankAccount: c.payeeBankAccountNo || '',
+      // 切换合同后清掉金额相关（重新填写）
       requestAmount: undefined,
     });
   };
 
-  /** 付款比例变化 → 本次申请付款自动计算（= 合同金额 × 比例%） */
-  const handlePercentChange = (v: string) => {
-    const percent = v === '' ? undefined : Number(v);
-    const amount = percent != null && form.contractAmount ? Math.round(form.contractAmount * percent) / 100 : undefined;
-    update({ paidPercent: percent, requestAmount: amount });
-  };
-
-  /** 本次申请付款变化 → 付款比例自动反算（= 金额 / 合同金额 × 100%，保留 2 位） */
+  /** 本次付款金额直接填写（敞口合同可超合同总金额，非敞口在保存/提交时校验上限） */
   const handleAmountChange = (v: string) => {
-    const amount = v === '' ? undefined : Number(v);
-    const percent = amount != null && form.contractAmount
-      ? Math.round((amount / form.contractAmount) * 10000) / 100
-      : undefined;
-    update({ requestAmount: amount, paidPercent: percent });
+    update({ requestAmount: v === '' ? undefined : Number(v) });
   };
 
   // ========== 付款说明材料上传（附件字段） ==========
@@ -240,17 +231,22 @@ export default function ContractPaymentRequestPage() {
   // ========== 保存（草稿 / 提交审批） ==========
   const save = (submit: boolean) => {
     if (!form.contractId) { alert('请先选择合同（招采/非招采中资金流向为流出且执行中）！'); return; }
-    if (form.paidPercent == null || form.paidPercent <= 0) { alert('请填写本次付款比例（%），必须大于 0！'); return; }
-    const totals = committedTotals(form.contractId, editing?.id);
-    if (totals.percent + (form.paidPercent || 0) > 100) {
-      alert(`累计申请比例超限：该合同已提交申请合计 ${totals.percent}%，本次 ${form.paidPercent}%，合计超过 100%！`);
-      return;
+    if (form.requestAmount == null || form.requestAmount <= 0) { alert('请填写本次付款金额（元），必须大于 0！'); return; }
+    const committed = committedAmountOf(form.contractId, editing?.id);
+    const contract = contractLedgers.find((c) => c.id === form.contractId);
+    // 敞口校验：非敞口合同累计付款不得超过合同总金额
+    if (contract && !contract.isOpenAmount && form.contractAmount != null) {
+      const after = committed + form.requestAmount;
+      if (after > form.contractAmount) {
+        alert(`非敞口合同累计付款不得超过合同总金额：已付款 ${committed.toLocaleString()} + 本次 ${form.requestAmount.toLocaleString()} = ${after.toLocaleString()}，超过合同总金额 ${form.contractAmount.toLocaleString()}！`);
+        return;
+      }
     }
     if (submit && (form.attachments || []).length === 0) {
       if (!confirm('提交审批前建议上传付款说明材料（合同付款条款、进度确认单、结算单等），确定不上传直接提交吗？')) return;
     }
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
-    const totalsWithThis = totals.amount + (form.requestAmount || 0);
+    const totalsWithThis = committed + (form.requestAmount || 0);
 
     const finalForm: Partial<PaymentRequest> = {
       ...form,
@@ -310,10 +306,15 @@ export default function ContractPaymentRequestPage() {
 
   const handleSubmit = (row: PaymentRequest) => {
     if (row.status !== 'draft') return;
-    const totals = committedTotals(row.contractId, row.id);
-    if (totals.percent + (row.paidPercent || 0) > 100) {
-      alert(`累计申请比例超限（已提交 ${totals.percent}% + 本单 ${row.paidPercent}% > 100%），请调整后再提交！`);
-      return;
+    const committed = committedAmountOf(row.contractId, row.id);
+    const contract = contractLedgers.find((c) => c.id === row.contractId);
+    // 敞口校验：非敞口合同累计付款不得超过合同总金额
+    if (contract && !contract.isOpenAmount && row.contractAmount != null) {
+      const after = committed + (row.requestAmount || 0);
+      if (after > row.contractAmount) {
+        alert(`非敞口合同累计付款不得超过合同总金额（已付款 ${committed.toLocaleString()} + 本单 ${(row.requestAmount || 0).toLocaleString()} > 合同总金额 ${row.contractAmount.toLocaleString()}），请调整后再提交！`);
+        return;
+      }
     }
     if (confirm(`确定提交付款申请「${row.paymentNo}」进入审批流吗？提交后不可编辑。`)) {
       updatePaymentRequest(row.id, {
@@ -347,9 +348,18 @@ export default function ContractPaymentRequestPage() {
       },
     },
     { key: 'contractAmount', title: '合同金额', width: '110px', align: 'right', render: (r) => fmt(r.contractAmount) },
-    { key: 'paidPercent', title: '付款比例', width: '80px', align: 'right', render: (r) => (r.paidPercent != null ? `${r.paidPercent}%` : '-') },
+    {
+      key: 'isOpenAmount', title: '敞口', width: '70px',
+      render: (r) => (isOpenAmountOf(r.contractId) ? (
+        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-orange-50 text-orange-600 border border-orange-200">敞口</span>
+      ) : <span className="text-slate-300">-</span>),
+    },
     { key: 'requestAmount', title: '本次申请付款', width: '120px', align: 'right', render: (r) => <span className="font-semibold text-indigo-600">{fmt(r.requestAmount)}</span> },
-    { key: 'totalAppliedAmount', title: '累计申请付款', width: '120px', align: 'right', render: (r) => fmt(r.totalAppliedAmount) },
+    { key: 'totalAppliedAmount', title: '累计付款金额', width: '120px', align: 'right', render: (r) => fmt(r.totalAppliedAmount) },
+    {
+      key: 'receiptBankAccount', title: '收款银行账号', width: '150px',
+      render: (r) => <span className="block max-w-[150px] truncate font-mono text-xs text-slate-600" title={r.receiptBankAccount}>{r.receiptBankAccount || '-'}</span>,
+    },
     { key: 'expenseDepartment', title: '支出部门', width: '90px' },
     { key: 'applicant', title: '申请人', width: '90px' },
     { key: 'createTime', title: '申请时间', width: '160px' },
@@ -444,8 +454,8 @@ export default function ContractPaymentRequestPage() {
         {/* 操作按钮区 */}
         <div className="flex items-center justify-between mb-3">
           <div className="text-sm text-slate-500 flex items-center gap-2">
-            <span>共 {filteredData.length} 笔付款申请（可选合同=招采/非招采中资金流向为流出且执行中；按合同比例付款）</span>
-            <FeatureHelpButton content={PROCUREMENT_HELP.paymentRequest} />
+            <span>共 {filteredData.length} 笔付款申请（可选合同=招采/非招采中资金流向为流出且执行中；金额直填，非敞口合同累计付款不可超合同总金额）</span>
+            <FeatureHelpButton content={PROCUREMENT_HELP.contractPaymentRequest} />
           </div>
           <PrimaryButton onClick={openAdd}>+ 合同付款申请</PrimaryButton>
         </div>
@@ -507,7 +517,12 @@ export default function ContractPaymentRequestPage() {
                         </div>
                         <div className="col-span-2 text-slate-600">合同名称：<b className="text-slate-800">{form.contractName || '-'}</b></div>
                         <div className="text-slate-600">供应商单位：<b className="text-slate-800">{form.counterpartyName || '-'}</b></div>
-                        <div className="text-slate-600">合同金额：<b className="text-indigo-700">{fmt(form.contractAmount)}</b></div>
+                        <div className="text-slate-600">
+                          合同金额：<b className="text-indigo-700">{fmt(form.contractAmount)}</b>
+                          {isOpenAmountOf(form.contractId) && (
+                            <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-orange-50 text-orange-600 border border-orange-200 align-middle">敞口</span>
+                          )}
+                        </div>
                         <div className="text-slate-600">签订日期：<span className="text-slate-800">{selContract?.signingDate || '-'}</span></div>
                         <div className="text-slate-600">经办部门：<span className="text-slate-800">{selContract?.handlingDepartment || '-'}</span></div>
                         <div className="text-slate-600">经办人：<span className="text-slate-800">{selContract?.handler || '-'}</span></div>
@@ -525,67 +540,83 @@ export default function ContractPaymentRequestPage() {
             <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>二、付款信息
             </div>
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700">本次付款比例（%）<span className="text-red-500">*</span></label>
-                <div className="relative">
-                  <input
-                    type="number" min="0" max="100" step="0.01"
+            {(() => {
+              const committed = form.contractId ? committedAmountOf(form.contractId, editing?.id) : 0;
+              const isContractOpen = isOpenAmountOf(form.contractId);
+              const remaining = form.contractAmount != null ? form.contractAmount - committed - (form.requestAmount || 0) : undefined;
+              return (
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-slate-700">本次付款金额（元）<span className="text-red-500">*</span></label>
+                    <input
+                      type="number" min="0" step="0.01"
+                      disabled={isDetail || !form.contractId}
+                      value={form.requestAmount ?? ''}
+                      onChange={(e) => handleAmountChange(e.target.value)}
+                      placeholder="直接填写本次付款金额"
+                      className="w-full h-9 px-3 border border-slate-300 rounded-lg text-sm font-semibold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-slate-700">累计付款金额（元）</label>
+                    <div className="h-9 px-3 flex items-center border border-slate-200 rounded-lg bg-slate-50 text-sm text-slate-600">
+                      {form.contractId ? fmt(committed + (form.requestAmount || 0)) : '-'}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-slate-700">剩余可付（元）</label>
+                    <div className={`h-9 px-3 flex items-center border rounded-lg text-sm ${form.contractId && isContractOpen ? 'border-orange-200 bg-orange-50/60 text-orange-600 font-medium' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
+                      {form.contractId
+                        ? isContractOpen
+                          ? '敞口合同 · 不限'
+                          : remaining != null ? fmt(Math.max(remaining, 0)) : '-'
+                        : '-'}
+                    </div>
+                  </div>
+                  <Input
+                    label="收款银行账号（对方）"
+                    value={form.receiptBankAccount || ''}
+                    onChange={(e) => update({ receiptBankAccount: e.target.value || undefined })}
                     disabled={isDetail}
-                    value={form.paidPercent ?? ''}
-                    onChange={(e) => handlePercentChange(e.target.value)}
-                    placeholder="填比例自动算金额"
-                    title="与本次申请付款双向联动：填比例算金额，填金额反算比例"
-                    className="w-full h-9 px-3 pr-7 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+                    placeholder="优先从合同对方收款信息带出，可修改"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span>
+                  <Input
+                    label="付款银行账号（我方出账）"
+                    value={form.payBankAccount || ''}
+                    onChange={(e) => update({ payBankAccount: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="我方付款出账银行账号"
+                  />
+                  <Select
+                    label="支出部门"
+                    value={form.expenseDepartment || ''}
+                    onChange={(e) => update({ expenseDepartment: e.target.value || undefined })}
+                    disabled={isDetail}
+                    options={[
+                      { value: '', label: '请选择' },
+                      ...EXPENSE_DEPARTMENTS.map((d) => ({ value: d, label: d })),
+                    ]}
+                  />
+                  <Input label="费用类型" value={form.expenseType || ''} onChange={(e) => update({ expenseType: e.target.value })} disabled={isDetail} placeholder="如：服务费" />
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700">付款说明材料</label>
+                    <div className="h-9 px-3 flex items-center border border-slate-200 rounded-lg bg-slate-50 text-xs text-slate-500">
+                      在下方附件区上传（合同扫描件、进度确认单、结算单等）
+                    </div>
+                  </div>
+                  <div className="col-span-3">
+                    <label className="block text-sm font-medium text-slate-700 mb-1">付款说明</label>
+                    <textarea
+                      disabled={isDetail}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+                      value={form.remark || ''}
+                      onChange={(e) => update({ remark: e.target.value })}
+                      placeholder="付款说明、付款条件等"
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700">本次申请付款（元）<span className="text-red-500">*</span></label>
-                <input
-                  type="number" min="0" step="0.01"
-                  disabled={isDetail || !form.contractId}
-                  value={form.requestAmount ?? ''}
-                  onChange={(e) => handleAmountChange(e.target.value)}
-                  placeholder="填金额自动反算比例"
-                  className="w-full h-9 px-3 border border-slate-300 rounded-lg text-sm font-semibold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700">累计申请付款（元）</label>
-                <div className="h-9 px-3 flex items-center border border-slate-200 rounded-lg bg-slate-50 text-sm text-slate-600">
-                  {form.contractId ? fmt(committedTotals(form.contractId, editing?.id).amount + (form.requestAmount || 0)) : '-'}
-                </div>
-              </div>
-              <Select
-                label="支出部门"
-                value={form.expenseDepartment || ''}
-                onChange={(e) => update({ expenseDepartment: e.target.value || undefined })}
-                disabled={isDetail}
-                options={[
-                  { value: '', label: '请选择' },
-                  ...EXPENSE_DEPARTMENTS.map((d) => ({ value: d, label: d })),
-                ]}
-              />
-              <Input label="费用类型" value={form.expenseType || ''} onChange={(e) => update({ expenseType: e.target.value })} disabled={isDetail} placeholder="如：服务费" />
-              <div>
-                <label className="block text-sm font-medium text-slate-700">付款说明材料</label>
-                <div className="h-9 px-3 flex items-center border border-slate-200 rounded-lg bg-slate-50 text-xs text-slate-500">
-                  在下方附件区上传（合同扫描件、进度确认单、结算单等）
-                </div>
-              </div>
-              <div className="col-span-3">
-                <label className="block text-sm font-medium text-slate-700 mb-1">备注</label>
-                <textarea
-                  disabled={isDetail}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
-                  value={form.remark || ''}
-                  onChange={(e) => update({ remark: e.target.value })}
-                  placeholder="付款说明、付款条件等"
-                />
-              </div>
-            </div>
+              );
+            })()}
           </div>
 
           {/* ===== 三、付款说明材料（附件上传） ===== */}
@@ -692,8 +723,8 @@ export default function ContractPaymentRequestPage() {
               <div>付款申请编号：<b className="text-indigo-600">{approveModal.paymentNo}</b></div>
               <div>合同：{approveModal.contractName}</div>
               <div>供应商单位：{approveModal.counterpartyName}</div>
-              <div>本次申请付款：<b className="text-indigo-600">{fmt(approveModal.requestAmount)}</b>（比例 {approveModal.paidPercent}%）</div>
-              <div>累计申请付款：{fmt(approveModal.totalAppliedAmount)}</div>
+              <div>本次申请付款：<b className="text-indigo-600">{fmt(approveModal.requestAmount)}</b></div>
+              <div>累计付款金额：{fmt(approveModal.totalAppliedAmount)}</div>
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -703,7 +734,7 @@ export default function ContractPaymentRequestPage() {
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm min-h-[70px] focus:outline-none focus:ring-2 focus:ring-blue-500"
                 value={approveRemark}
                 onChange={(e) => setApproveRemark(e.target.value)}
-                placeholder={approveAction === 'approved' ? '同意按比例支付（可填写付款安排）' : '请填写驳回原因'}
+                placeholder={approveAction === 'approved' ? '同意支付（可填写付款安排）' : '请填写驳回原因'}
               />
             </div>
           </div>

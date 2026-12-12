@@ -1738,8 +1738,41 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 35,
+      version: 36,
       migrate: (persistedState: any, version: number) => {
+        if (version < 36) {
+          // v35→v36：🆕 合同付款申请改造（金额直填+敞口校验+对方收款信息）——
+          // ① 演示合同按 id 合并新增字段（isOpenAmount 敞口标记 / payeeBankName+payeeBankAccountNo 对方收款信息），只补字段不覆盖用户改动；
+          // ② PR-CG-101~112 演示单按 id 排重替换为 mock 最新版（删除旧比例字段、补充收款账号、累计金额按 approved 口径重算），避免新旧两套字段混杂
+          const contractPatchMap = new Map<string, Partial<ContractLedger>>();
+          [
+            ...MOCK_CONTRACT_LEDGERS,
+            ...MOCK_AGENT_CONTRACTS,
+            ...SUPPLEMENT_DEMO_DATA.contractLedgers,
+          ].forEach((c) => {
+            if (c.isOpenAmount || c.payeeBankName || c.payeeBankAccountNo) {
+              contractPatchMap.set(c.id, {
+                isOpenAmount: c.isOpenAmount,
+                payeeBankName: c.payeeBankName,
+                payeeBankAccountNo: c.payeeBankAccountNo,
+              });
+            }
+          });
+          if (contractPatchMap.size > 0) {
+            persistedState.contractLedgers = ((persistedState.contractLedgers as any[]) || []).map((c: any) => {
+              const patch = contractPatchMap.get(c.id);
+              return patch ? { ...c, ...patch } : c;
+            });
+          }
+          const CG_DEMO_IDS_V36 = ['PR-CG-101', 'PR-CG-102', 'PR-CG-103', 'PR-CG-104', 'PR-CG-105', 'PR-CG-106', 'PR-CG-107', 'PR-CG-108', 'PR-CG-109', 'PR-CG-110', 'PR-CG-111', 'PR-CG-112'];
+          const newCgRequestsV36 = MOCK_PAYMENT_REQUESTS.filter((r) => CG_DEMO_IDS_V36.includes(r.id));
+          persistedState.paymentRequests = [
+            ...((persistedState.paymentRequests as any[]) || []).filter(
+              (r) => !newCgRequestsV36.some((m) => m.id === r.id),
+            ),
+            ...newCgRequestsV36,
+          ];
+        }
         if (version < 35) {
           // v34→v35：🆕 非合同付款申请模块 —— 注入 4 条 NHT 演示单 + 1 份非招采「收取履约保证金」演示合同（HT-DEMO2-19），老缓存按 id 排重拼接
           const NCP_DEMO_IDS = ['NCP-20261210-001', 'NCP-20261208-002', 'NCP-20261207-003', 'NCP-20261206-004'];

@@ -2333,6 +2333,11 @@ export interface ContractLedger {
     amount?: number;       // 保证金金额（万元）
     receiveDate?: string;  // 收款时间
   };
+  /** 🆕 是否敞口合同：勾选后合同付款申请的支付金额可超过合同总金额（如框架类持续采购合同）；不勾选则累计付款不得超过合同总金额 */
+  isOpenAmount?: boolean;
+  /** 🆕 对方收款信息（非必填，三处合同表单可填，付款申请时自动带出） */
+  payeeBankName?: string;         // 对方开户行名称
+  payeeBankAccountNo?: string;    // 对方银行账号
   /**
    * 反查：needContract='no' 且挂在本合同上的采购需求 ID 列表
    * 立项确认 needContract='no' + 选合同时自动追加；解绑时移除
@@ -2471,15 +2476,18 @@ export interface PaymentRequest {
   bankName?: string;              // 对方开户行（收款账户）
   bankAccountNo?: string;         // 对方银行账号（收款账户）
   contractAmount: number;         // 合同金额（元）
-  paidPercent: number;            // 本次付款比例（%，按合同金额）
+  paidPercent?: number;           // 本次付款比例（%）：自办展付款申请（代理分成）按比例付款使用；合同付款申请已改为金额直填，不再写入
   requestAmount: number;          // 本次申请付款 = 合同金额 × 比例（元，自动计算）
   expenseDepartment?: string;     // 支出部门
   expenseType?: string;           // 费用类型
   summary?: string;               // 合同摘要
   remark?: string;                // 备注
   attachments?: PaymentAttachment[]; // 付款说明材料（合同付款条款/进度确认单/结算单等）
-  /** 🆕 付款类型：contract=按合同付款（自办展代理合同比例付款）；non_contract=非合同付款（质保金/履约保证金）；contract_general=合同付款申请（招采/非招采支出类执行中合同，比例付款） */
+  /** 🆕 付款类型：contract=按合同付款（自办展代理合同比例付款）；non_contract=非合同付款（质保金/履约保证金）；contract_general=合同付款申请（招采/非招采支出类执行中合同，金额直填+敞口校验） */
   paymentKind?: 'contract' | 'non_contract' | 'contract_general';
+  /** 🆕 合同付款申请：付款银行账号（我方出账）与收款银行账号（对方，可从合同「对方收款信息」带出） */
+  payBankAccount?: string;
+  receiptBankAccount?: string;
   /** 🆕 非合同付款的保证金类型：warranty=质保金；performance_bond=履约保证金 */
   bondType?: 'warranty' | 'performance_bond';
   totalAppliedAmount?: number;    // 累计申请付款（保存时自动聚合该合同全部已提交申请，含本笔）

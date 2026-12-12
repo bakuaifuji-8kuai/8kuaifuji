@@ -1178,6 +1178,38 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
               </select>
             </div>
           </div>
+          {/* 🆕 是否敞口合同（付款申请金额上限校验用） */}
+          <div className="mt-3 flex items-center gap-2 p-3 bg-orange-50/60 border border-orange-200 rounded-lg">
+            <input
+              type="checkbox"
+              id="cp-open-amount"
+              checked={form.isOpenAmount ?? false}
+              onChange={(e) => update({ isOpenAmount: e.target.checked })}
+              className="w-4 h-4 rounded"
+            />
+            <label htmlFor="cp-open-amount" className="cursor-pointer">
+              <span className="text-sm font-medium text-orange-800">是否敞口合同</span>
+              <span className="text-xs text-orange-600 ml-2">勾选后：付款申请支付金额可超过合同总金额（如框架类持续采购合同）；不勾选：累计付款不得超过合同总金额</span>
+            </label>
+          </div>
+          {/* 🆕 对方收款信息（非必填，付款申请选合同后自动带出） */}
+          <div className="mt-3">
+            <div className="text-sm font-medium text-slate-700 mb-2">对方收款信息（非必填，付款申请时自动带出；合同未填则在付款申请中填写）</div>
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="对方开户行名称"
+                value={form.payeeBankName || ''}
+                onChange={(e) => update({ payeeBankName: e.target.value || undefined })}
+                placeholder="如：中国工商银行长沙会展支行"
+              />
+              <Input
+                label="对方银行账号"
+                value={form.payeeBankAccountNo || ''}
+                onChange={(e) => update({ payeeBankAccountNo: e.target.value || undefined })}
+                placeholder="对方收款银行账号"
+              />
+            </div>
+          </div>
         </div>
       </Section>
 
