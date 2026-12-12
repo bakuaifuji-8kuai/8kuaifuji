@@ -22,6 +22,8 @@ import type {
 import {
   PAYMENT_REQUEST_STATUS_LABELS,
   PAYMENT_ATTACHMENT_TYPE_LABELS,
+  PROCUREMENT_CONTRACT_TYPE_LABELS,
+  NON_PROCUREMENT_CONTRACT_TYPE_LABELS,
 } from '@/types';
 
 /**
@@ -71,6 +73,14 @@ export default function ContractPaymentRequestPage() {
   /** 按合同 id 反查合同性质（招采/非招采徽章渲染用） */
   const contractNatureOf = (contractId?: string) =>
     contractLedgers.find((c) => c.id === contractId)?.contractNature;
+
+  /** 业务类型标签：按合同性质分发到招采/非招采两套字典（选合同后自动带出） */
+  const contractTypeLabelOf = (type?: string) => {
+    if (!type) return '-';
+    return (PROCUREMENT_CONTRACT_TYPE_LABELS as Record<string, string>)[type]
+      || (NON_PROCUREMENT_CONTRACT_TYPE_LABELS as Record<string, string>)[type]
+      || type;
+  };
 
   // ========== 本页面单据：paymentKind='contract_general' ==========
   const pageRequests = useMemo(
@@ -516,6 +526,7 @@ export default function ContractPaymentRequestPage() {
                           </b>
                         </div>
                         <div className="col-span-2 text-slate-600">合同名称：<b className="text-slate-800">{form.contractName || '-'}</b></div>
+                        <div className="text-slate-600">业务类型：<b className="text-slate-800">{contractTypeLabelOf(form.contractType)}</b></div>
                         <div className="text-slate-600">供应商单位：<b className="text-slate-800">{form.counterpartyName || '-'}</b></div>
                         <div className="text-slate-600">
                           合同金额：<b className="text-indigo-700">{fmt(form.contractAmount)}</b>
