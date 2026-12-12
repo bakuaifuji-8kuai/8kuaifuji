@@ -23,7 +23,7 @@ import type {
   EvaluationTemplate, EvaluationRecord, EvaluationIndicator,
   // 🆕 代理商档案 + 付款申请
   SupplierAgent, PaymentRequest,
-  ExpenseReimbursement,
+  ExpenseReimbursement, NonContractPayment,
   // 合同提醒设置
   ContractReminderSettings,
   // 非工程类-服务独立类型（B 方案）
@@ -50,6 +50,7 @@ import {
   MOCK_AGENT_CONTRACTS,
 } from '@/mock/biddingMockData';
 import { MOCK_EXPENSE_REIMBURSEMENTS } from '@/mock/expenseReimburseMock';
+import { MOCK_NON_CONTRACT_PAYMENTS } from '@/mock/nonContractPaymentMock';
 import {
   INSPECTION_DEMO_CONTRACTS,
   INSPECTION_DEMO_DEMANDS,
@@ -413,6 +414,12 @@ interface WarehouseState {
   addExpenseReimbursement: (r: ExpenseReimbursement) => void;
   updateExpenseReimbursement: (id: string, data: Partial<ExpenseReimbursement>) => void;
   deleteExpenseReimbursement: (id: string) => void;
+
+  // 🆕 非合同付款申请（招采履约评价合格 + 非招采收取履约保证金，独立底座）
+  nonContractPayments: NonContractPayment[];
+  addNonContractPayment: (r: NonContractPayment) => void;
+  updateNonContractPayment: (id: string, data: Partial<NonContractPayment>) => void;
+  deleteNonContractPayment: (id: string) => void;
 
   // 合同归档记录（跨台账/归档板块共享）
   contractArchives: ContractArchive[];
@@ -1334,6 +1341,9 @@ export const useStore = create<WarehouseState>()(
 
   // 🆕 费用报销付款申请
   expenseReimbursements: MOCK_EXPENSE_REIMBURSEMENTS,
+
+  // 🆕 非合同付款申请
+  nonContractPayments: MOCK_NON_CONTRACT_PAYMENTS,
   setPaymentRequests: (data) => set({ paymentRequests: data }),
   addPaymentRequest: (req) => set((state) => ({
     paymentRequests: [...state.paymentRequests, req],
@@ -1354,6 +1364,17 @@ export const useStore = create<WarehouseState>()(
   })),
   deleteExpenseReimbursement: (id) => set((state) => ({
     expenseReimbursements: state.expenseReimbursements.filter((r) => r.id !== id),
+  })),
+
+  // 🆕 非合同付款申请
+  addNonContractPayment: (r) => set((state) => ({
+    nonContractPayments: [...state.nonContractPayments, r],
+  })),
+  updateNonContractPayment: (id, data) => set((state) => ({
+    nonContractPayments: state.nonContractPayments.map((r) => (r.id === id ? { ...r, ...data } : r)),
+  })),
+  deleteNonContractPayment: (id) => set((state) => ({
+    nonContractPayments: state.nonContractPayments.filter((r) => r.id !== id),
   })),
   // contractNature 过滤快捷方法（每次调用从 state.contractLedgers 实时 filter）
   // 注意：必须用 creator 注入的 get()，不能引用 useStore.getState()——persist 默认 merge 在
@@ -1717,8 +1738,26 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 34,
+      version: 35,
       migrate: (persistedState: any, version: number) => {
+        if (version < 35) {
+          // v34→v35：🆕 非合同付款申请模块 —— 注入 4 条 NHT 演示单 + 1 份非招采「收取履约保证金」演示合同（HT-DEMO2-19），老缓存按 id 排重拼接
+          const NCP_DEMO_IDS = ['NCP-20261210-001', 'NCP-20261208-002', 'NCP-20261207-003', 'NCP-20261206-004'];
+          const newNcps = MOCK_NON_CONTRACT_PAYMENTS.filter((r) => NCP_DEMO_IDS.includes(r.id));
+          persistedState.nonContractPayments = [
+            ...((persistedState.nonContractPayments as any[]) || []).filter(
+              (r) => !newNcps.some((m) => m.id === r.id),
+            ),
+            ...newNcps,
+          ];
+          const newBondContracts = SUPPLEMENT_DEMO_DATA.contractLedgers.filter((c) => c.id === 'HT-DEMO2-19');
+          persistedState.contractLedgers = [
+            ...((persistedState.contractLedgers as any[]) || []).filter(
+              (c) => !newBondContracts.some((m) => m.id === c.id),
+            ),
+            ...newBondContracts,
+          ];
+        }
         if (version < 34) {
           // v33→v34：🆕 费用报销付款申请模块 —— 注入 5 条报销演示单（覆盖差旅/业务招待/办公/后勤 × 草稿/审批中/已通过/已驳回），老缓存排重拼接
           const ER_DEMO_IDS = ['ER-20261210-001', 'ER-20261207-002', 'ER-20261205-003', 'ER-20261203-004', 'ER-20261128-005'];

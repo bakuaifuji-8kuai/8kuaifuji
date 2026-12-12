@@ -2599,6 +2599,49 @@ export interface ExpenseReimbursement {
   createTime?: string;
 }
 
+// ==================== 非合同付款申请 ====================
+
+/** 候选合同来源：招采类（履约评价 + 履约评估考核合格）/ 非招采类（勾选收取履约保证金） */
+export type NonContractPaySource = 'procurement_eval' | 'non_procurement_bond';
+
+/** 付款大类：退款类（退还收取的保证金/押金）/ 付款类（正常支付） */
+export type NonContractPayCategory = 'refund' | 'payment';
+
+/** 退款类型（退款类下固定三选） */
+export const NON_CONTRACT_REFUND_TYPES = ['合同履约保证金', '押金', '通用押金'] as const;
+
+/** 付款类型（付款类下举例下拉，后续可调整选项） */
+export const NON_CONTRACT_PAYMENT_TYPES = ['服务费', '货款', '工程款', '设备款', '其他'] as const;
+
+/** 非合同付款申请单（独立数据底座，不进 paymentRequests） */
+export interface NonContractPayment {
+  id: string;
+  requestNo: string;                 // 申请编号（NHT 前缀）
+  contractSource: NonContractPaySource;
+  contractId: string;
+  contractNo: string;
+  contractName: string;
+  counterpartyName: string;          // 供应商单位
+  contractAmount?: number;
+  // 合同履约评价 / 保证金信息快照
+  perfRecordDate?: string;           // 招采类：合格履约评估记录日期
+  bondAmount?: number;               // 非招采类：保证金金额（默认付款金额来源）
+  bondReceiveDate?: string;          // 非招采类：保证金收款时间
+  // 付款信息
+  payCategory: NonContractPayCategory;
+  payType: string;                   // 退款类型（固定三选）或付款类型（举例下拉）
+  requestAmount: number;             // 本次付款金额（非招采默认=保证金金额）
+  bankAccountOut?: string;           // 付款银行账号（我方出账）
+  bankAccountIn?: string;            // 收款银行账号（对方）
+  description?: string;              // 付款说明
+  status: 'draft' | 'pending' | 'approved' | 'rejected';
+  applicant?: string;
+  createTime?: string;
+  approver?: string;
+  approveTime?: string;
+  approveRemark?: string;
+}
+
 // ==================== 合同考核绑定 ====================
 
 export type ContractEvaluationFrequency =

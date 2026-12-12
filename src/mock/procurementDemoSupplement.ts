@@ -758,6 +758,19 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
       { id: 'CE-DEMO2-18-1', kind: 'contract_performance', templateId: 'CP-SIMPLIFIED', templateName: '合约履约评估（简化版）', frequency: 'contract_end', nextRemindDate: '2027-07-31', advanceDays: 15, remark: '合同到期前履约评价', createTime: '2026-08-25 10:00:00' },
     ],
   },
+  // ---- 非合同付款申请演示（非招采类 · 勾选收取履约保证金，保证金金额可作付款默认值）----
+  {
+    id: 'HT-DEMO2-19', contractId: 'HT-DEMO2-19', contractNo: 'HT-202610019', contractName: '2026 冬季博览会主场搭建管理服务合同',
+    contractNature: 'non_procurement', category: 'exhibition_service', contractType: 'non_engineering_service', formation: 'exhibition_venue',
+    isModelText: true, handlingDepartment: '展览部', handler: '李展览', handlerContact: '0731-88880020',
+    counterpartyName: '西部材料科技', counterpartyContact: '赵工', supplierId: 'SUP004',
+    mainContent: '冬季博览会主场搭建管理、施工监管与安全管理',
+    signingDate: '2026-10-15', effectiveDate: '2026-10-20', terminationDate: '2026-12-20', endDate: '2026-12-20', expireDate: '2026-12-20',
+    amount: 450000, paidAmountBase: 22.5, businessCategory: 'expense', status: 'active',
+    performanceBond: { gateByFormation: true, isEnabled: true, amount: 15000, receiveDate: '2026-10-25' },
+    guaranteeEvaluation: { isOpen: false }, assessmentManagement: ['single_project'], yearlyEvaluation: false,
+    enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
+  },
   // ---- 已终止 ×3（配合归档三状态）----
   {
     id: 'HT-DEMO2-AR1', contractId: 'HT-DEMO2-AR1', contractNo: 'HT-202500AR1', contractName: '2025 展会空调租赁服务合同（待归档）',
