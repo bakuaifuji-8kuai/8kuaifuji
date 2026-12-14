@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-14 11:12 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-14 11:28 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-12-14",
     "entries": [
+      {
+        "type": "fix",
+        "scope": "合同",
+        "title": "合同付款申请剩余可付始终显示计算值，敞口/非敞口标识移至合同信息卡",
+        "commit": "cd835e4"
+      },
       {
         "type": "feat",
         "scope": "综合",
@@ -991,13 +997,14 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-14 11:12';
+export const AUTO_GENERATED_AT = '2026-12-14 11:28';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
   "stale": true,
-  "count": 1,
+  "count": 2,
   "commits": [
+    "2026-12-14 合同付款申请剩余可付始终显示计算值，敞口/非敞口标识移至合同信息卡",
     "2026-12-14 收付款账户对公三要素改造（户名/开户行/银行账号）"
   ],
   "helpDate": "2026-12-12"
