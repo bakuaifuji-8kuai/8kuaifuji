@@ -37,7 +37,8 @@ import {
  * 2. 选择合同后自动带出合同基本信息（编号/名称/性质/供应商单位/金额/敞口标记等），留存快照；
  *    对方收款银行账号优先从合同「对方收款信息」带出，合同未填则本单手填
  * 3. 本次付款金额直接填写；敞口合同（isOpenAmount=true）支付金额可超过合同总金额，
- *    非敞口合同累计付款不得超过合同总金额（保存/提交时双重校验）
+ *    非敞口合同累计付款不得超过合同总金额（保存/提交时双重校验）；
+ *    剩余可付始终显示计算值（合同金额-累计-本次，敞口超额为负数红色警示），敞口/非敞口标识在合同信息卡展示
  * 4. 累计付款金额 = 该合同已审批通过（approved）付款申请合计（与支出台账已支付口径一致）+ 本单金额
  * 5. 审批流：草稿 → 提交待审批 → 通过/驳回（复用付款申请审批流）
  * 6. 数据底座与自办展付款申请共用 paymentRequests，本页面单据 paymentKind='contract_general'，两页列表互不干扰
@@ -546,8 +547,10 @@ export default function ContractPaymentRequestPage() {
                         <div className="text-slate-600">所属项目：<b className="text-slate-800">{form.projectName || '-'}</b></div>
                         <div className="text-slate-600">
                           合同金额：<b className="text-indigo-700">{fmt(form.contractAmount)}</b>
-                          {isOpenAmountOf(form.contractId) && (
+                          {isOpenAmountOf(form.contractId) ? (
                             <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-orange-50 text-orange-600 border border-orange-200 align-middle">敞口</span>
+                          ) : (
+                            <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200 align-middle">非敞口</span>
                           )}
                         </div>
                         <div className="text-slate-600">签订日期：<span className="text-slate-800">{selContract?.signingDate || '-'}</span></div>
@@ -569,7 +572,6 @@ export default function ContractPaymentRequestPage() {
             </div>
             {(() => {
               const committed = form.contractId ? committedAmountOf(form.contractId, editing?.id) : 0;
-              const isContractOpen = isOpenAmountOf(form.contractId);
               const remaining = form.contractAmount != null ? form.contractAmount - committed - (form.requestAmount || 0) : undefined;
               return (
                 <div className="grid grid-cols-3 gap-4">
@@ -592,11 +594,9 @@ export default function ContractPaymentRequestPage() {
                   </div>
                   <div className="space-y-1">
                     <label className="block text-sm font-medium text-slate-700">剩余可付（元）</label>
-                    <div className={`h-9 px-3 flex items-center border rounded-lg text-sm ${form.contractId && isContractOpen ? 'border-orange-200 bg-orange-50/60 text-orange-600 font-medium' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
+                    <div className={`h-9 px-3 flex items-center border rounded-lg text-sm font-medium ${form.contractId && remaining != null && remaining < 0 ? 'border-red-200 bg-red-50/60 text-red-600' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
                       {form.contractId
-                        ? isContractOpen
-                          ? '敞口合同 · 不限'
-                          : remaining != null ? fmt(Math.max(remaining, 0)) : '-'
+                        ? remaining != null ? fmt(remaining) : '-'
                         : '-'}
                     </div>
                   </div>
