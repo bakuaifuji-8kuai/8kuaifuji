@@ -116,6 +116,12 @@ export const CHANGELOG: ChangeDay[] = [
         detail: '剩余可付（元）敞口合同不再显示「敞口合同·不限」，统一显示合同金额-累计-本次的计算值（敞口超额为负数红色警示，非敞口超限时同样负数红色提示将被拦截）；合同信息卡合同金额旁徽章改两态——敞口=橙色「敞口」、非敞口=灰色「非敞口」；校验逻辑不变（敞口可超合同总金额，非敞口累计不得超）',
         commit: 'cd835e4',
       },
+      {
+        type: 'fix', scope: '综合',
+        title: '弹框 Portal 化修复：transform 祖先导致 fixed 降级错位，弹框底部内容/按钮不可达',
+        detail: '根因——页面任意祖先带 transform 时（Card 公共组件 hover:-translate-y-0.5 鼠标悬停即写入 transform），按 CSS 规范 transform 创建 containing block，弹框 position:fixed 降级为相对该祖先定位：不再相对视口居中，长表单弹框底部（含提交按钮区）被推到视口外且无法滚动查看，且随鼠标 hover 位置时好时坏。修复——Modal 公共组件与验收附件图片预览大图改用 createPortal 渲染到 document.body，弹层脱离页面 DOM 树，fixed 永远相对视口；全局所有弹框一次性修复。Playwright 真实复现验证：修复前弹框 top=359/bottom=1088（视口 810 超出 278px），修复后 top=41/bottom=770 完整居中可见',
+        commit: '7a82756',
+      },
     ],
   },
 
