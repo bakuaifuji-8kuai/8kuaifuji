@@ -209,7 +209,11 @@ export default function NonContractPaymentPage() {
   };
 
   // ========== 付款大类切换（重置二级类型） ==========
+  // 修复：Chromium 在原生 select 选择选项后会向 <select> 元素合成一次 click，冒泡到大类卡片
+  // onClick 触发 handleCategoryChange 把二级类型重置回默认值，表现为"选了没变化"。
+  // 大类未变化时直接返回，不再重置二级类型。
   const handleCategoryChange = (cat: NonContractPayCategory) => {
+    if (form.payCategory === cat) return;
     update({
       payCategory: cat,
       payType: cat === 'refund' ? NON_CONTRACT_REFUND_TYPES[0] : NON_CONTRACT_PAYMENT_TYPES[0],
