@@ -85,6 +85,12 @@
   box-sizing: border-box;
 }
 
+/* 滚动条轨道空间常驻预留：打开 Modal 时 body overflow:hidden 隐藏页面滚动条，
+   8px 轨道仍在（gutter），页面内容宽度不变，避免弹框打开/关闭瞬间整页跳动 */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   min-height: 100vh;

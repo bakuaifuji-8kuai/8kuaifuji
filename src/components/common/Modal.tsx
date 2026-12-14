@@ -93,7 +93,9 @@ export default function Modal({
             </button>
           </div>
         )}
-        <div className="flex-1 overflow-y-auto p-8">{children}</div>
+        {/* scrollbar-gutter: stable —— 滚动条轨道空间始终预留：内容高度在 max-h 临界波动时滚动条出现/消失不再压缩内容宽度，
+            避免长文本重排换行引起整框跳动（Windows 经典滚动条场景，付款申请等长表单弹框高发） */}
+        <div className="flex-1 overflow-y-auto p-8" style={{ scrollbarGutter: 'stable' }}>{children}</div>
         {footer && (
           <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
             {footer}
