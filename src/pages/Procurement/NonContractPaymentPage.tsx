@@ -169,7 +169,7 @@ export default function NonContractPaymentPage() {
         contractSource: undefined as unknown as NonContractPaySource,
         perfRecordDate: undefined, bondAmount: undefined, bondReceiveDate: undefined,
         payCategory: undefined, payType: '', requestAmount: undefined,
-        bankAccountOut: '', bankAccountIn: '', description: '',
+        bankAccountOut: '', bankAccountIn: '', description: '', projectName: '',
       });
       return;
     }
@@ -182,6 +182,8 @@ export default function NonContractPaymentPage() {
       contractName: c.contractName,
       counterpartyName: c.counterpartyName || '',
       contractAmount: c.amount,
+      // 所属项目：从合同 projectName 带出（合同未填可手填）
+      projectName: (c as ContractLedger).projectName || '',
       perfRecordDate: cand.perfDate,
       bondAmount: c.performanceBond?.amount,
       bondReceiveDate: c.performanceBond?.receiveDate,
@@ -291,6 +293,10 @@ export default function NonContractPaymentPage() {
     {
       key: 'counterpartyName', title: '供应商单位',
       render: (r) => <span className="block max-w-[160px] truncate text-slate-700" title={r.counterpartyName}>{r.counterpartyName || '-'}</span>,
+    },
+    {
+      key: 'projectName', title: '所属项目',
+      render: (r) => <span className="block max-w-[150px] truncate text-slate-600" title={r.projectName}>{r.projectName || '-'}</span>,
     },
     {
       key: 'category', title: '付款大类', width: '90px',
@@ -565,6 +571,7 @@ export default function NonContractPaymentPage() {
                 </div>
                 <Input label="付款银行账号（我方出账）" value={form.bankAccountOut || ''} onChange={(e) => update({ bankAccountOut: e.target.value })} disabled={isDetail} placeholder="我方出账银行账号" />
                 <Input label="收款银行账号（对方）" value={form.bankAccountIn || ''} onChange={(e) => update({ bankAccountIn: e.target.value })} disabled={isDetail} placeholder="对方收款银行账号" />
+                <Input label="所属项目" value={form.projectName || ''} onChange={(e) => update({ projectName: e.target.value || undefined })} disabled={isDetail} placeholder="选合同后自动带出，可修改（选填）" />
                 <div className="col-span-3">
                   <label className="block text-sm font-medium text-slate-700 mb-1">付款说明<span className="text-red-500">*</span></label>
                   <textarea

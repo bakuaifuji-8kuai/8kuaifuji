@@ -550,6 +550,14 @@ function ContractExhibitionForm({ form, update, biddings, procurementDemands, is
             placeholder="自办展与合办展合同名称"
           />
 
+          {/* 🆕 所属项目：选关联需求后自动从需求 projectName 带出，也可手动填写，非必填 */}
+          <Input
+            label="所属项目"
+            value={form.projectName || ''}
+            onChange={(e) => update({ projectName: e.target.value })}
+            placeholder={form.demandId ? '已从关联需求自动带出，可修改' : '合同所属项目名称（选填，付款申请时自动带出）'}
+          />
+
           {/* ===== 第二行：合同类型 + 合同形成方式 ===== */}
           <Select
             label="合同类型 *"

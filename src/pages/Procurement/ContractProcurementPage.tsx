@@ -220,6 +220,12 @@ export default function ContractProcurementPage() {
   const save = (submit: boolean) => {
     const now = getNowString();
 
+    // 🆕 所属项目必填校验（招采合同）：选关联需求后自动从需求 projectName 带出，也可手动填写
+    if (!form.projectName?.trim()) {
+      alert('请填写所属项目（选择关联需求后自动带出，也可手动填写）！');
+      return;
+    }
+
     // 🆕 防重复签约：每条「明细+中标供应商」记录只能被一份合同占用（编辑时排除本合同自身）
     const conflict = (form.detailLinks ?? []).some((l) => {
       if (!l.supplierId) return false;
@@ -922,12 +928,13 @@ function ContractProcurementForm({ form, update, biddings, procurementDemands, i
             placeholder="招采类合同名称"
           />
 
-          {/* 🆕 所属项目：选关联需求后自动从需求 projectName 带出（台账列表、预警按项目归类用），可编辑 */}
+          {/* 🆕 所属项目：选关联需求后自动从需求 projectName 带出（台账列表、预警按项目归类用），可编辑；招采合同必填 */}
           <Input
-            label="所属项目"
+            label="所属项目 *"
+            required
             value={form.projectName || ''}
             onChange={(e) => update({ projectName: e.target.value })}
-            placeholder={form.demandId ? '已从关联需求自动带出' : '选关联需求后自动带出，也可手动填写'}
+            placeholder={form.demandId ? '已从关联需求自动带出，可修改' : '选关联需求后自动带出，也可手动填写'}
           />
 
           {/* ===== 第二行：需求类型 + 合同形成方式 — 选了关联采购需求后自动带出并锁定 ===== */}

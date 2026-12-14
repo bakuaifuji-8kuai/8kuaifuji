@@ -511,6 +511,13 @@ function ContractNonProcurementForm({ form, update, amountDetails, setAmountDeta
             onChange={(e) => update({ contractName: e.target.value })}
             placeholder="非招采类由经办人填写"
           />
+          {/* 🆕 所属项目：非招采合同无需求关联，纯手输，非必填；付款申请选本合同后自动带出 */}
+          <Input
+            label="所属项目"
+            value={form.projectName || ''}
+            onChange={(e) => update({ projectName: e.target.value })}
+            placeholder="合同所属项目名称（选填，付款申请时自动带出）"
+          />
           {/* 合同编号* */}
           <Input
             label="合同编号 *"

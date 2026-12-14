@@ -365,6 +365,10 @@ export default function ExpenseReimbursementPage() {
         </span>
       ),
     },
+    {
+      key: 'projectName', title: '所属项目',
+      render: (r) => <span className="block max-w-[150px] truncate text-slate-600" title={r.projectName}>{r.projectName || '-'}</span>,
+    },
     { key: 'applicant', title: '报销人', width: '90px' },
     { key: 'department', title: '报销部门', width: '110px' },
     { key: 'payeeName', title: '收款人', width: '90px' },
@@ -611,6 +615,14 @@ export default function ExpenseReimbursementPage() {
                 onChange={(e) => update({ department: e.target.value || undefined })}
                 disabled={isDetail}
                 options={[{ value: '', label: '请选择' }, ...EXPENSE_DEPARTMENTS.map((d) => ({ value: d, label: d }))]}
+              />
+              {/* 🆕 所属项目：费用报销无合同选择环节，纯手输，非必填 */}
+              <Input
+                label="所属项目"
+                value={form.projectName || ''}
+                onChange={(e) => update({ projectName: e.target.value || undefined })}
+                disabled={isDetail}
+                placeholder="报销归属项目名称（选填）"
               />
               {formType === 'travel' && (
                 <>

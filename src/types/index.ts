@@ -2480,6 +2480,8 @@ export interface PaymentRequest {
   requestAmount: number;          // 本次申请付款 = 合同金额 × 比例（元，自动计算）
   expenseDepartment?: string;     // 支出部门
   expenseType?: string;           // 费用类型
+  /** 🆕 所属项目：选合同后从合同 projectName 带出快照（招采合同取关联需求项目，非招采/自办展手填），可编辑，非必填 */
+  projectName?: string;
   summary?: string;               // 合同摘要
   remark?: string;                // 备注
   attachments?: PaymentAttachment[]; // 付款说明材料（合同付款条款/进度确认单/结算单等）
@@ -2581,6 +2583,8 @@ export interface ExpenseReimbursement {
   supplierId?: string;             // 供应商（收款对象=供应商时）
   supplierName?: string;
   reason?: string;                 // 报销事由 / 出差事由
+  /** 🆕 所属项目：费用报销无合同选择环节，纯手输，可编辑，非必填 */
+  projectName?: string;
   // 差旅专用
   travelPeople?: number;           // 出差人数
   travelDays?: number;             // 出差天数
@@ -2631,6 +2635,8 @@ export interface NonContractPayment {
   contractName: string;
   counterpartyName: string;          // 供应商单位
   contractAmount?: number;
+  /** 🆕 所属项目：选合同后从合同 projectName 带出快照，合同无值可手填，可编辑，非必填 */
+  projectName?: string;
   // 合同履约评价 / 保证金信息快照
   perfRecordDate?: string;           // 招采类：合格履约评估记录日期
   bondAmount?: number;               // 非招采类：保证金金额（默认付款金额来源）

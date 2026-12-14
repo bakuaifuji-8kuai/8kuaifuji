@@ -676,6 +676,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     amount: 800000, paidAmountBase: 36, businessCategory: 'expense', status: 'active',
     isOpenAmount: true, // 敞口合同：框架类持续采购，付款申请支付金额可超过合同总金额
     payeeBankName: '中国工商银行长沙会展支行', payeeBankAccountNo: '1901002109201128010',
+    projectName: '展后观众数据分析增值服务（挂年度服务合同）', // 所属项目：取关联需求 DEM-10 的项目名称（handleDemandChange 同口径）
     linkedDemandIds: ['DEMO2-DEM-10', 'DEMO2-DEM-15'],
     guaranteeEvaluation: { isOpen: true, guaranteeType: '履约保证金' }, assessmentManagement: [], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
@@ -730,7 +731,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     signingDate: '2026-09-25', effectiveDate: '2026-09-28', terminationDate: '2026-12-10', endDate: '2026-12-10', expireDate: '2026-12-10',
     amount: 182000, paidAmountBase: 9, businessCategory: 'expense', status: 'active',
     payeeBankName: '中国银行长沙岳麓支行', payeeBankAccountNo: '4563512119201128016',
-    demandId: 'DEMO2-DEM-16', demandNo: 'CGQQ202609016',
+    demandId: 'DEMO2-DEM-16', demandNo: 'CGQQ202609016', projectName: '展馆开荒保洁与展期保洁服务',
     guaranteeEvaluation: { isOpen: false }, assessmentManagement: ['single_project'], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
   },
@@ -744,6 +745,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     signingDate: '2026-09-20', effectiveDate: '2026-09-25', terminationDate: '2027-09-24', endDate: '2027-09-24', expireDate: '2027-09-24',
     amount: 560000, paidAmountBase: 28, businessCategory: 'expense', status: 'active',
     payeeBankName: '中国农业银行长沙开福支行', payeeBankAccountNo: '1911002109201128017',
+    projectName: '展馆数字化展示提升项目', // 非招采合同：手填所属项目
     guaranteeEvaluation: { isOpen: true, guaranteeType: '质保金' }, assessmentManagement: [], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
     contractEvaluations: [
@@ -759,6 +761,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     signingDate: '2026-08-20', effectiveDate: '2026-08-25', terminationDate: '2027-08-24', endDate: '2027-08-24', expireDate: '2027-08-24',
     amount: 320000, paidAmountBase: 16, businessCategory: 'expense', status: 'active',
     payeeBankName: '中国工商银行长沙会展支行', payeeBankAccountNo: '1901002109201128018',
+    projectName: '展馆安消防系统年度维保项目', // 招采合同（未挂需求）：手填所属项目
     guaranteeEvaluation: { isOpen: true, guaranteeType: '履约保证金' }, assessmentManagement: [], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
     contractEvaluations: [
@@ -775,6 +778,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     signingDate: '2026-10-15', effectiveDate: '2026-10-20', terminationDate: '2026-12-20', endDate: '2026-12-20', expireDate: '2026-12-20',
     amount: 450000, paidAmountBase: 22.5, businessCategory: 'expense', status: 'active',
     payeeBankName: '中国建设银行长沙湘江支行', payeeBankAccountNo: '4300150119201128019',
+    projectName: '2026 冬季博览会主场搭建项目', // 非招采合同：手填所属项目
     performanceBond: { gateByFormation: true, isEnabled: true, amount: 15000, receiveDate: '2026-10-25' },
     guaranteeEvaluation: { isOpen: false }, assessmentManagement: ['single_project'], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
@@ -826,6 +830,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     mainContent: '主场管理费、水电及证件配套服务收入',
     signingDate: '2025-10-25', effectiveDate: '2025-11-01', terminationDate: '2026-10-25', endDate: '2026-10-25',
     amount: 320000, paidAmount: 280000, businessCategory: 'other', isSalesContract: true, status: 'active',
+    projectName: '展会主场配套服务项目', // 非招采合同：手填所属项目
     performanceBond: { gateByFormation: true, isEnabled: true, amount: 20000, receiveDate: '2025-11-05' }, enableExpireAlert: true,
   },
   // ---- 自办展合同草稿（补自办展页草稿缺口）----

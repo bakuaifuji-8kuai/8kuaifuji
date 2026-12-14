@@ -173,7 +173,7 @@ export default function PaymentRequestPage() {
   const handleContractChange = (cid: string) => {
     const c = payableContracts.find((x) => x.id === cid);
     if (!cid || !c) {
-      update({ contractId: '', contractNo: '', contractName: '', contractAmount: undefined, counterpartyName: '', summary: '' });
+      update({ contractId: '', contractNo: '', contractName: '', contractAmount: undefined, counterpartyName: '', summary: '', projectName: '' });
       return;
     }
     // 对方单位 = 代理商档案（代理合同的 supplierId 存代理商档案 ID）
@@ -193,6 +193,8 @@ export default function PaymentRequestPage() {
       bankAccountNo: agent?.bankAccountNo || '',
       contractAmount: c.amount,
       summary: c.mainContent || '',
+      // 所属项目：从合同 projectName 带出（代理合同通常未填，可手填）
+      projectName: (c as any).projectName || '',
       // 切换合同后清掉金额相关（重新填比例）
       paidPercent: undefined,
       requestAmount: undefined,
@@ -466,6 +468,10 @@ export default function PaymentRequestPage() {
       key: 'counterpartyName', title: '对方单位',
       render: (r) => <span className="block max-w-[160px] truncate text-slate-700" title={r.counterpartyName}>{r.counterpartyName || '-'}</span>,
     },
+    {
+      key: 'projectName', title: '所属项目',
+      render: (r) => <span className="block max-w-[150px] truncate text-slate-600" title={r.projectName}>{r.projectName || '-'}</span>,
+    },
     { key: 'contractAmount', title: '合同金额', width: '110px', align: 'right', render: (r) => fmt(r.contractAmount) },
     { key: 'paidPercent', title: '付款比例', width: '80px', align: 'right', render: (r) => (r.paidPercent != null ? `${r.paidPercent}%` : '-') },
     { key: 'requestAmount', title: '本次申请付款', width: '120px', align: 'right', render: (r) => <span className="font-semibold text-indigo-600">{fmt(r.requestAmount)}</span> },
@@ -676,6 +682,13 @@ export default function PaymentRequestPage() {
                 ]}
               />
               <Input label="费用类型" value={form.expenseType || ''} onChange={(e) => update({ expenseType: e.target.value })} disabled={isDetail} placeholder="如：代理费" />
+              <Input
+                label="所属项目"
+                value={form.projectName || ''}
+                onChange={(e) => update({ projectName: e.target.value || undefined })}
+                disabled={isDetail}
+                placeholder="选合同后自动带出，合同未填可手动填写（选填）"
+              />
               <div>
                 <label className="block text-sm font-medium text-slate-700">付款说明材料</label>
                 <div className="h-9 px-3 flex items-center border border-slate-200 rounded-lg bg-slate-50 text-xs text-slate-500">

@@ -29,6 +29,7 @@ const ER_TRAVEL_01: ExpenseReimbursement = {
   reimburseType: 'travel', reimburseDate: '2026-12-10',
   applicant: '王若思', department: '销售运营部', company: '长沙国际会展中心管理有限公司',
   payeeKind: 'employee', payeeName: '王若思',
+  projectName: '全国重点参展项目对接', // 手填所属项目
   bankAccount: '621446787236912843', bankName: '长沙银行股份有限公司广电支行', contactPhone: '13580478000',
   reason: '赴北京对接全国重点参展项目主办方，沟通 26、27 年临展参展事宜',
   travelPeople: 3, travelDays: 3,
@@ -52,6 +53,7 @@ const ER_HOSP_02: ExpenseReimbursement = {
   reimburseType: 'hospitality', reimburseDate: '2026-12-07',
   applicant: '刘霏琪', department: '会议餐饮部', company: '长沙国际会展中心管理有限公司',
   payeeKind: 'employee', payeeName: '刘霏琪',
+  projectName: '2026 秋季展销会', // 手填所属项目
   bankAccount: '6213662174608424342', bankName: '中国银行股份有限公司长沙窑岭支行', contactPhone: '13308464902',
   expenseDescription: '接待中国会展行商会一行 8 人商务用餐',
   expenseBearDepartment: '会议餐饮部',
@@ -68,6 +70,7 @@ const ER_OFF_03: ExpenseReimbursement = {
   reimburseType: 'office', reimburseDate: '2026-12-05',
   applicant: '张一', department: '行政部', company: '长沙国际会展中心管理有限公司',
   payeeKind: 'employee', payeeName: '张一',
+  projectName: '展馆日常运营', // 手填所属项目
   bankAccount: '6215592300178845212', bankName: '中国工商银行长沙会展支行', contactPhone: '18627319988',
   reason: '12 月办公室耗材采购（打印纸、硒鼓）',
   generalItems: [
@@ -87,6 +90,7 @@ const ER_LOG_04: ExpenseReimbursement = {
   reimburseType: 'logistics', reimburseDate: '2026-12-03',
   applicant: '陈伟', department: '保洁绿化部', company: '长沙国际会展中心管理有限公司',
   payeeKind: 'employee', payeeName: '陈伟',
+  projectName: '展馆日常运营', // 手填所属项目
   bankAccount: '6217003010023894451', bankName: '中国建设银行长沙劳动路支行', contactPhone: '13873412266',
   reason: '展馆绿化带冬季养护（防冻保温材料）',
   generalItems: [ge('GE-31', '后勤费', false, 0, 1080, '绿化带防冻保温材料与工时')],
@@ -102,6 +106,7 @@ const ER_TRAVEL_05: ExpenseReimbursement = {
   reimburseType: 'travel', reimburseDate: '2026-11-28',
   applicant: '周刚', department: '展览部', company: '长沙国际会展中心管理有限公司',
   payeeKind: 'employee', payeeName: '周刚',
+  projectName: '广州展会联合参展计划', // 手填所属项目
   bankAccount: '6212263100299188377', bankName: '招商银行长沙芙蓉支行', contactPhone: '15084912372',
   reason: '广州展会现场勘察',
   travelPeople: 1, travelDays: 2,

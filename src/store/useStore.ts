@@ -1738,8 +1738,51 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 36,
+      version: 37,
       migrate: (persistedState: any, version: number) => {
+        if (version < 37) {
+          // v36→v37：🆕 所属项目字段贯穿（合同→付款申请）——
+          // ① 演示合同按 id 合并 projectName（招采取关联需求项目 / 非招采·自办展手填），只补字段不覆盖用户改动；
+          // ② 三类付款演示单（PR 系列 15 条 / NHT 4 条 / BX 5 条）按 id 排重替换为 mock 最新版，保证付款单 projectName 与合同一致
+          const projectPatchMap = new Map<string, Partial<ContractLedger>>();
+          [
+            ...MOCK_CONTRACT_LEDGERS,
+            ...MOCK_AGENT_CONTRACTS,
+            ...SUPPLEMENT_DEMO_DATA.contractLedgers,
+          ].forEach((c) => {
+            if (c.projectName) projectPatchMap.set(c.id, { projectName: c.projectName });
+          });
+          if (projectPatchMap.size > 0) {
+            persistedState.contractLedgers = ((persistedState.contractLedgers as any[]) || []).map((c: any) => {
+              const patch = projectPatchMap.get(c.id);
+              return patch ? { ...c, ...patch } : c;
+            });
+          }
+          const PR_DEMO_IDS_V37 = ['PR-112801', 'PR-112802', 'PR-112803', 'PR-CG-101', 'PR-CG-102', 'PR-CG-103', 'PR-CG-104', 'PR-CG-105', 'PR-CG-106', 'PR-CG-107', 'PR-CG-108', 'PR-CG-109', 'PR-CG-110', 'PR-CG-111', 'PR-CG-112'];
+          const newPrV37 = MOCK_PAYMENT_REQUESTS.filter((r) => PR_DEMO_IDS_V37.includes(r.id));
+          persistedState.paymentRequests = [
+            ...((persistedState.paymentRequests as any[]) || []).filter(
+              (r) => !newPrV37.some((m) => m.id === r.id),
+            ),
+            ...newPrV37,
+          ];
+          const NCP_DEMO_IDS_V37 = ['NCP-20261210-001', 'NCP-20261208-002', 'NCP-20261207-003', 'NCP-20261206-004'];
+          const newNcpV37 = MOCK_NON_CONTRACT_PAYMENTS.filter((r) => NCP_DEMO_IDS_V37.includes(r.id));
+          persistedState.nonContractPayments = [
+            ...((persistedState.nonContractPayments as any[]) || []).filter(
+              (r) => !newNcpV37.some((m) => m.id === r.id),
+            ),
+            ...newNcpV37,
+          ];
+          const ER_DEMO_IDS_V37 = ['ER-20261210-001', 'ER-20261207-002', 'ER-20261205-003', 'ER-20261203-004', 'ER-20261128-005'];
+          const newErV37 = MOCK_EXPENSE_REIMBURSEMENTS.filter((r) => ER_DEMO_IDS_V37.includes(r.id));
+          persistedState.expenseReimbursements = [
+            ...((persistedState.expenseReimbursements as any[]) || []).filter(
+              (r) => !newErV37.some((m) => m.id === r.id),
+            ),
+            ...newErV37,
+          ];
+        }
         if (version < 36) {
           // v35→v36：🆕 合同付款申请改造（金额直填+敞口校验+对方收款信息）——
           // ① 演示合同按 id 合并新增字段（isOpenAmount 敞口标记 / payeeBankName+payeeBankAccountNo 对方收款信息），只补字段不覆盖用户改动；

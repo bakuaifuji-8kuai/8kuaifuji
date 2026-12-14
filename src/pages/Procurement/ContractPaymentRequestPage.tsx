@@ -183,7 +183,7 @@ export default function ContractPaymentRequestPage() {
     if (editing) return; // 详情/编辑态不允许换合同
     const c = payableContracts.find((x) => x.id === id);
     if (!c) {
-      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptBankAccount: '' });
+      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptBankAccount: '', projectName: '' });
       return;
     }
     update({
@@ -196,6 +196,8 @@ export default function ContractPaymentRequestPage() {
       counterpartyContact: c.counterpartyContact || '',
       contractAmount: c.amount,
       summary: c.mainContent || '',
+      // 所属项目：从合同 projectName 带出（招采合同取关联需求项目；合同无值可手填）
+      projectName: c.projectName || '',
       // 对方收款银行账号：优先从合同对方收款信息带出（合同未填则本单手填）
       receiptBankAccount: c.payeeBankAccountNo || '',
       // 切换合同后清掉金额相关（重新填写）
@@ -345,6 +347,10 @@ export default function ContractPaymentRequestPage() {
     {
       key: 'counterpartyName', title: '供应商单位',
       render: (r) => <span className="block max-w-[160px] truncate text-slate-700" title={r.counterpartyName}>{r.counterpartyName || '-'}</span>,
+    },
+    {
+      key: 'projectName', title: '所属项目',
+      render: (r) => <span className="block max-w-[150px] truncate text-slate-600" title={r.projectName}>{r.projectName || '-'}</span>,
     },
     {
       key: 'nature', title: '合同类型', width: '90px',
@@ -528,6 +534,7 @@ export default function ContractPaymentRequestPage() {
                         <div className="col-span-2 text-slate-600">合同名称：<b className="text-slate-800">{form.contractName || '-'}</b></div>
                         <div className="text-slate-600">业务类型：<b className="text-slate-800">{contractTypeLabelOf(form.contractType)}</b></div>
                         <div className="text-slate-600">供应商单位：<b className="text-slate-800">{form.counterpartyName || '-'}</b></div>
+                        <div className="text-slate-600">所属项目：<b className="text-slate-800">{form.projectName || '-'}</b></div>
                         <div className="text-slate-600">
                           合同金额：<b className="text-indigo-700">{fmt(form.contractAmount)}</b>
                           {isOpenAmountOf(form.contractId) && (
@@ -609,6 +616,13 @@ export default function ContractPaymentRequestPage() {
                     ]}
                   />
                   <Input label="费用类型" value={form.expenseType || ''} onChange={(e) => update({ expenseType: e.target.value })} disabled={isDetail} placeholder="如：服务费" />
+                  <Input
+                    label="所属项目"
+                    value={form.projectName || ''}
+                    onChange={(e) => update({ projectName: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="选合同后自动带出，合同未填可手动填写（选填）"
+                  />
                   <div>
                     <label className="block text-sm font-medium text-slate-700">付款说明材料</label>
                     <div className="h-9 px-3 flex items-center border border-slate-200 rounded-lg bg-slate-50 text-xs text-slate-500">
