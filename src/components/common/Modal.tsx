@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ModalProps {
   open: boolean;
@@ -69,7 +70,11 @@ export default function Modal({
 
   if (!isMounted) return null;
 
-  return (
+  // createPortal 渲染到 body：弹框脱离页面 DOM 树。
+  // 修复：页面任意祖先带 transform（如 Card hover:-translate-y-0.5）时，position:fixed 会降级为
+  // 相对该祖先定位（CSS 规范 transform 创建 containing block），弹框不再相对视口居中——
+  // 长表单弹框底部（含按钮区）被推到视口外且无法滚动查看。portal 后 fixed 永远相对视口。
+  return createPortal(
     <div className={`fixed inset-0 ${zIndex} flex items-center justify-center p-4`}>
       <div
         className={`absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-200 ease-out ${
@@ -102,6 +107,7 @@ export default function Modal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -10,6 +10,7 @@
  * =========================================================
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Camera, Stamp, Paperclip, X, ChevronLeft, ChevronRight,
   Download, Eye, Trash2, Loader2, AlertTriangle, FileText, Image as ImageIcon,
@@ -386,7 +387,8 @@ function Lightbox({ att, index, total, onClose, onPrev, onNext, onDownload }: {
   onDownload: () => void;
 }) {
   const url = useAttachmentUrl(att.filePath);
-  return (
+  // createPortal 到 body：避免页面祖先带 transform（Card hover 等）导致 fixed 降级错位
+  return createPortal(
     <div className="fixed inset-0 z-[120] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center" onClick={onClose}>
       <button
         type="button"
@@ -426,6 +428,7 @@ function Lightbox({ att, index, total, onClose, onPrev, onNext, onDownload }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
