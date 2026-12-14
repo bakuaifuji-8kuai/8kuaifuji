@@ -22,6 +22,9 @@ import {
   NON_CONTRACT_PAYMENT_TYPES,
 } from '@/types';
 
+/** 我方出账户名（对公付款户名预填） */
+const OUR_COMPANY_NAME = '长沙国际会展中心管理有限公司';
+
 /**
  * 非合同付款申请（招采及合约管理 > 顶层菜单，位于「费用报销付款申请」上方）
  *
@@ -169,7 +172,9 @@ export default function NonContractPaymentPage() {
         contractSource: undefined as unknown as NonContractPaySource,
         perfRecordDate: undefined, bondAmount: undefined, bondReceiveDate: undefined,
         payCategory: undefined, payType: '', requestAmount: undefined,
-        bankAccountOut: '', bankAccountIn: '', description: '', projectName: '',
+        receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '',
+        payAccountName: '', payBankName: '', payBankAccountNo: '',
+        description: '', projectName: '',
       });
       return;
     }
@@ -191,8 +196,14 @@ export default function NonContractPaymentPage() {
       payType: '合同履约保证金',
       // 非招采类：保证金金额默认填入付款金额
       requestAmount: isBond ? c.performanceBond?.amount : undefined,
-      bankAccountOut: '',
-      bankAccountIn: '',
+      // 收款账户对公三要素：从合同「对方收款信息」带出（户名兜底取对方单位名；合同未填则本单手填）
+      receiptAccountName: c.payeeAccountName || c.counterpartyName || '',
+      receiptBankName: c.payeeBankName || '',
+      receiptBankAccountNo: c.payeeBankAccountNo || '',
+      // 付款账户对公三要素（我方出账，户名预填公司名）
+      payAccountName: OUR_COMPANY_NAME,
+      payBankName: '',
+      payBankAccountNo: '',
       description: '',
     });
   };
@@ -213,7 +224,7 @@ export default function NonContractPaymentPage() {
     if (form.requestAmount == null || form.requestAmount <= 0) { alert('请填写本次付款金额（元），必须大于 0！'); return; }
     if (!(form.description || '').trim()) { alert('请填写付款说明！'); return; }
     if (submit) {
-      if (!form.bankAccountOut) {
+      if (!form.payBankAccountNo) {
         if (!confirm('付款银行账号（我方出账账号）为空，确定不填写直接提交吗？')) return;
       }
     }
@@ -569,8 +580,12 @@ export default function NonContractPaymentPage() {
                     className="w-full h-9 px-3 border border-slate-300 rounded-lg text-sm font-semibold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
                   />
                 </div>
-                <Input label="付款银行账号（我方出账）" value={form.bankAccountOut || ''} onChange={(e) => update({ bankAccountOut: e.target.value })} disabled={isDetail} placeholder="我方出账银行账号" />
-                <Input label="收款银行账号（对方）" value={form.bankAccountIn || ''} onChange={(e) => update({ bankAccountIn: e.target.value })} disabled={isDetail} placeholder="对方收款银行账号" />
+                <Input label="收款户名（对方）" value={form.receiptAccountName || ''} onChange={(e) => update({ receiptAccountName: e.target.value || undefined })} disabled={isDetail} placeholder="对公户名，选合同后自动带出可改" />
+                <Input label="收款开户行" value={form.receiptBankName || ''} onChange={(e) => update({ receiptBankName: e.target.value || undefined })} disabled={isDetail} placeholder="对方开户行（含支行），自动带出可改" />
+                <Input label="收款银行账号" value={form.receiptBankAccountNo || ''} onChange={(e) => update({ receiptBankAccountNo: e.target.value || undefined })} disabled={isDetail} placeholder="对方对公账号，自动带出可改" />
+                <Input label="付款户名（我方出账）" value={form.payAccountName || ''} onChange={(e) => update({ payAccountName: e.target.value || undefined })} disabled={isDetail} placeholder="我方出账户名" />
+                <Input label="付款开户行（我方）" value={form.payBankName || ''} onChange={(e) => update({ payBankName: e.target.value || undefined })} disabled={isDetail} placeholder="我方出账开户行（含支行）" />
+                <Input label="付款银行账号（我方出账）" value={form.payBankAccountNo || ''} onChange={(e) => update({ payBankAccountNo: e.target.value || undefined })} disabled={isDetail} placeholder="我方出账银行账号" />
                 <Input label="所属项目" value={form.projectName || ''} onChange={(e) => update({ projectName: e.target.value || undefined })} disabled={isDetail} placeholder="选合同后自动带出，可修改（选填）" />
                 <div className="col-span-3">
                   <label className="block text-sm font-medium text-slate-700 mb-1">付款说明<span className="text-red-500">*</span></label>
@@ -634,7 +649,7 @@ export default function NonContractPaymentPage() {
               <div>供应商单位：{approveModal.counterpartyName}</div>
               <div>付款类型：{approveModal.payCategory === 'refund' ? '退款类' : '付款类'} · {approveModal.payType}</div>
               <div>本次付款金额：<b className="text-indigo-600">{fmt(approveModal.requestAmount)}</b></div>
-              <div>收款账号：{approveModal.bankAccountIn || '-'}</div>
+              <div>收款账户：{[approveModal.receiptAccountName, approveModal.receiptBankName, approveModal.receiptBankAccountNo].filter(Boolean).join(' · ') || '-'}</div>
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">

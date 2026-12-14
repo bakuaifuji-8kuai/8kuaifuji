@@ -46,6 +46,9 @@ import {
  */
 const EXPENSE_DEPARTMENTS = ['展览部', '市场部', '宣传部', '活动部', '行政部', '技术部', '工程部', '招商部', '采购部', '财务部'];
 
+/** 我方出账户名（对公付款户名预填） */
+const OUR_COMPANY_NAME = '长沙国际会展中心管理有限公司';
+
 const STATUS_BADGE: Record<PaymentRequestStatus, 'default' | 'warning' | 'success' | 'danger'> = {
   draft: 'default',
   pending: 'warning',
@@ -160,7 +163,7 @@ export default function ContractPaymentRequestPage() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ paymentKind: 'contract_general', requestAmount: undefined });
+    setForm({ paymentKind: 'contract_general', requestAmount: undefined, payAccountName: OUR_COMPANY_NAME });
     setModalOpen(true);
   };
 
@@ -183,7 +186,7 @@ export default function ContractPaymentRequestPage() {
     if (editing) return; // 详情/编辑态不允许换合同
     const c = payableContracts.find((x) => x.id === id);
     if (!c) {
-      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptBankAccount: '', projectName: '' });
+      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '', projectName: '' });
       return;
     }
     update({
@@ -198,8 +201,10 @@ export default function ContractPaymentRequestPage() {
       summary: c.mainContent || '',
       // 所属项目：从合同 projectName 带出（招采合同取关联需求项目；合同无值可手填）
       projectName: c.projectName || '',
-      // 对方收款银行账号：优先从合同对方收款信息带出（合同未填则本单手填）
-      receiptBankAccount: c.payeeBankAccountNo || '',
+      // 收款账户对公三要素：从合同「对方收款信息」带出（户名兜底取对方单位名；合同未填则本单手填）
+      receiptAccountName: c.payeeAccountName || c.counterpartyName || '',
+      receiptBankName: c.payeeBankName || '',
+      receiptBankAccountNo: c.payeeBankAccountNo || '',
       // 切换合同后清掉金额相关（重新填写）
       requestAmount: undefined,
     });
@@ -373,8 +378,12 @@ export default function ContractPaymentRequestPage() {
     { key: 'requestAmount', title: '本次申请付款', width: '120px', align: 'right', render: (r) => <span className="font-semibold text-indigo-600">{fmt(r.requestAmount)}</span> },
     { key: 'totalAppliedAmount', title: '累计付款金额', width: '120px', align: 'right', render: (r) => fmt(r.totalAppliedAmount) },
     {
-      key: 'receiptBankAccount', title: '收款银行账号', width: '150px',
-      render: (r) => <span className="block max-w-[150px] truncate font-mono text-xs text-slate-600" title={r.receiptBankAccount}>{r.receiptBankAccount || '-'}</span>,
+      key: 'receiptAccount', title: '收款账户', width: '170px',
+      render: (r) => {
+        const brief = [r.receiptAccountName, r.receiptBankAccountNo].filter(Boolean).join(' · ');
+        const full = [r.receiptAccountName, r.receiptBankName, r.receiptBankAccountNo].filter(Boolean).join(' / ');
+        return <span className="block max-w-[170px] truncate text-xs text-slate-600" title={full}>{brief || '-'}</span>;
+      },
     },
     { key: 'expenseDepartment', title: '支出部门', width: '90px' },
     { key: 'applicant', title: '申请人', width: '90px' },
@@ -592,18 +601,46 @@ export default function ContractPaymentRequestPage() {
                     </div>
                   </div>
                   <Input
-                    label="收款银行账号（对方）"
-                    value={form.receiptBankAccount || ''}
-                    onChange={(e) => update({ receiptBankAccount: e.target.value || undefined })}
+                    label="收款户名（对方）"
+                    value={form.receiptAccountName || ''}
+                    onChange={(e) => update({ receiptAccountName: e.target.value || undefined })}
                     disabled={isDetail}
-                    placeholder="优先从合同对方收款信息带出，可修改"
+                    placeholder="对公户名，选合同后自动带出可改"
+                  />
+                  <Input
+                    label="收款开户行"
+                    value={form.receiptBankName || ''}
+                    onChange={(e) => update({ receiptBankName: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="对方开户行（含支行），自动带出可改"
+                  />
+                  <Input
+                    label="收款银行账号"
+                    value={form.receiptBankAccountNo || ''}
+                    onChange={(e) => update({ receiptBankAccountNo: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="对方对公账号，自动带出可改"
+                  />
+                  <Input
+                    label="付款户名（我方出账）"
+                    value={form.payAccountName || ''}
+                    onChange={(e) => update({ payAccountName: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="我方出账户名"
+                  />
+                  <Input
+                    label="付款开户行（我方）"
+                    value={form.payBankName || ''}
+                    onChange={(e) => update({ payBankName: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="我方出账开户行（含支行）"
                   />
                   <Input
                     label="付款银行账号（我方出账）"
-                    value={form.payBankAccount || ''}
-                    onChange={(e) => update({ payBankAccount: e.target.value || undefined })}
+                    value={form.payBankAccountNo || ''}
+                    onChange={(e) => update({ payBankAccountNo: e.target.value || undefined })}
                     disabled={isDetail}
-                    placeholder="我方付款出账银行账号"
+                    placeholder="我方出账银行账号"
                   />
                   <Select
                     label="支出部门"
@@ -748,6 +785,7 @@ export default function ContractPaymentRequestPage() {
               <div>付款申请编号：<b className="text-indigo-600">{approveModal.paymentNo}</b></div>
               <div>合同：{approveModal.contractName}</div>
               <div>供应商单位：{approveModal.counterpartyName}</div>
+              <div>收款账户：{approveModal.receiptAccountName || '-'} · {approveModal.receiptBankName || '-'} · {approveModal.receiptBankAccountNo || '-'}</div>
               <div>本次申请付款：<b className="text-indigo-600">{fmt(approveModal.requestAmount)}</b></div>
               <div>累计付款金额：{fmt(approveModal.totalAppliedAmount)}</div>
             </div>

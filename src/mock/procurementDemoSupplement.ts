@@ -657,7 +657,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     mainContent: '参展证胸卡套装 8000 套、证卡打印色带 200 卷',
     signingDate: '2026-10-05', effectiveDate: '2026-10-08', terminationDate: '2026-12-31', endDate: '2026-12-31', expireDate: '2026-12-31',
     amount: 117972, paidAmountBase: 5.9, businessCategory: 'expense', status: 'active',
-    payeeBankName: '中国建设银行长沙雨花支行', payeeBankAccountNo: '4300150119201128009',
+    payeeAccountName: '龙腾办公家具', payeeBankName: '中国建设银行长沙雨花支行', payeeBankAccountNo: '4300150119201128009',
     demandId: 'DEMO2-DEM-09', demandNo: 'CGQQ202609009', biddingId: 'BID-DEMO2-09', biddingNo: 'FM-CAT-DE2-09', projectName: '展期工作人员证件套装及打印耗材',
     guaranteeEvaluation: { isOpen: false }, assessmentManagement: ['monthly'], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
@@ -675,7 +675,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     signingDate: '2026-01-18', effectiveDate: '2026-02-01', terminationDate: '2027-01-31', endDate: '2027-01-31', expireDate: '2027-01-31',
     amount: 800000, paidAmountBase: 36, businessCategory: 'expense', status: 'active',
     isOpenAmount: true, // 敞口合同：框架类持续采购，付款申请支付金额可超过合同总金额
-    payeeBankName: '中国工商银行长沙会展支行', payeeBankAccountNo: '1901002109201128010',
+    payeeAccountName: '恒盛展览服务有限公司', payeeBankName: '中国工商银行长沙会展支行', payeeBankAccountNo: '1901002109201128010',
     projectName: '展后观众数据分析增值服务（挂年度服务合同）', // 所属项目：取关联需求 DEM-10 的项目名称（handleDemandChange 同口径）
     linkedDemandIds: ['DEMO2-DEM-10', 'DEMO2-DEM-15'],
     guaranteeEvaluation: { isOpen: true, guaranteeType: '履约保证金' }, assessmentManagement: [], yearlyEvaluation: false,
@@ -693,7 +693,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     mainContent: '智慧导览硬件部署、软件开发与系统集成',
     signingDate: '2026-10-01', effectiveDate: '2026-10-05', terminationDate: '2027-04-30', endDate: '2027-04-30', expireDate: '2027-04-30',
     amount: 1425720, paidAmountBase: 42, businessCategory: 'expense', status: 'active',
-    payeeBankName: '中国建设银行长沙雨花支行', payeeBankAccountNo: '4300150119201128011',
+    payeeAccountName: '南方建材公司', payeeBankName: '中国建设银行长沙雨花支行', payeeBankAccountNo: '4300150119201128011',
     demandId: 'DEMO2-DEM-11', demandNo: 'CGQQ202609011', biddingId: 'BID-DEMO2-11', biddingNo: 'FM-RND-DE2-11', projectName: '展馆智慧导览系统实施工程',
     guaranteeEvaluation: { isOpen: false }, assessmentManagement: ['quarterly'], yearlyEvaluation: true,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
@@ -730,7 +730,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     mainContent: '6 馆开荒保洁与展期驻场保洁',
     signingDate: '2026-09-25', effectiveDate: '2026-09-28', terminationDate: '2026-12-10', endDate: '2026-12-10', expireDate: '2026-12-10',
     amount: 182000, paidAmountBase: 9, businessCategory: 'expense', status: 'active',
-    payeeBankName: '中国银行长沙岳麓支行', payeeBankAccountNo: '4563512119201128016',
+    payeeAccountName: '东方供应集团', payeeBankName: '中国银行长沙岳麓支行', payeeBankAccountNo: '4563512119201128016',
     demandId: 'DEMO2-DEM-16', demandNo: 'CGQQ202609016', projectName: '展馆开荒保洁与展期保洁服务',
     guaranteeEvaluation: { isOpen: false }, assessmentManagement: ['single_project'], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
@@ -744,7 +744,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     mainContent: '主馆与登录厅数字显示设备采购及展期驻场维保',
     signingDate: '2026-09-20', effectiveDate: '2026-09-25', terminationDate: '2027-09-24', endDate: '2027-09-24', expireDate: '2027-09-24',
     amount: 560000, paidAmountBase: 28, businessCategory: 'expense', status: 'active',
-    payeeBankName: '中国农业银行长沙开福支行', payeeBankAccountNo: '1911002109201128017',
+    payeeAccountName: '星光显示技术', payeeBankName: '中国农业银行长沙开福支行', payeeBankAccountNo: '1911002109201128017',
     projectName: '展馆数字化展示提升项目', // 非招采合同：手填所属项目
     guaranteeEvaluation: { isOpen: true, guaranteeType: '质保金' }, assessmentManagement: [], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
@@ -760,7 +760,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     mainContent: '安消防系统年度巡检维保与耗材更换',
     signingDate: '2026-08-20', effectiveDate: '2026-08-25', terminationDate: '2027-08-24', endDate: '2027-08-24', expireDate: '2027-08-24',
     amount: 320000, paidAmountBase: 16, businessCategory: 'expense', status: 'active',
-    payeeBankName: '中国工商银行长沙会展支行', payeeBankAccountNo: '1901002109201128018',
+    payeeAccountName: '西部材料科技', payeeBankName: '中国工商银行长沙会展支行', payeeBankAccountNo: '1901002109201128018',
     projectName: '展馆安消防系统年度维保项目', // 招采合同（未挂需求）：手填所属项目
     guaranteeEvaluation: { isOpen: true, guaranteeType: '履约保证金' }, assessmentManagement: [], yearlyEvaluation: false,
     enableExpireAlert: true, enablePaidAlert: true, enableEvalAlert: true,
@@ -777,7 +777,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     mainContent: '冬季博览会主场搭建管理、施工监管与安全管理',
     signingDate: '2026-10-15', effectiveDate: '2026-10-20', terminationDate: '2026-12-20', endDate: '2026-12-20', expireDate: '2026-12-20',
     amount: 450000, paidAmountBase: 22.5, businessCategory: 'expense', status: 'active',
-    payeeBankName: '中国建设银行长沙湘江支行', payeeBankAccountNo: '4300150119201128019',
+    payeeAccountName: '西部材料科技', payeeBankName: '中国建设银行长沙湘江支行', payeeBankAccountNo: '4300150119201128019',
     projectName: '2026 冬季博览会主场搭建项目', // 非招采合同：手填所属项目
     performanceBond: { gateByFormation: true, isEnabled: true, amount: 15000, receiveDate: '2026-10-25' },
     guaranteeEvaluation: { isOpen: false }, assessmentManagement: ['single_project'], yearlyEvaluation: false,
@@ -830,6 +830,7 @@ export const SUPPLEMENT_CONTRACT_LEDGERS: ContractLedger[] = [
     mainContent: '主场管理费、水电及证件配套服务收入',
     signingDate: '2025-10-25', effectiveDate: '2025-11-01', terminationDate: '2026-10-25', endDate: '2026-10-25',
     amount: 320000, paidAmount: 280000, businessCategory: 'other', isSalesContract: true, status: 'active',
+    payeeAccountName: '长沙橙果会展有限公司', payeeBankName: '中国建设银行长沙湘江支行', payeeBankAccountNo: '4300150119201128002', // 与 NHT-20261210-001 退还保证金收款账户一致
     projectName: '展会主场配套服务项目', // 非招采合同：手填所属项目
     performanceBond: { gateByFormation: true, isEnabled: true, amount: 20000, receiveDate: '2025-11-05' }, enableExpireAlert: true,
   },

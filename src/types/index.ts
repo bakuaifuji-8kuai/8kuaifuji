@@ -2335,7 +2335,8 @@ export interface ContractLedger {
   };
   /** 🆕 是否敞口合同：勾选后合同付款申请的支付金额可超过合同总金额（如框架类持续采购合同）；不勾选则累计付款不得超过合同总金额 */
   isOpenAmount?: boolean;
-  /** 🆕 对方收款信息（非必填，三处合同表单可填，付款申请时自动带出） */
+  /** 🆕 对方收款信息（对公三要素，非必填，三处合同表单可填，付款申请时自动带出） */
+  payeeAccountName?: string;      // 对方开户户名（对公户名，默认=对方单位名）
   payeeBankName?: string;         // 对方开户行名称
   payeeBankAccountNo?: string;    // 对方银行账号
   /**
@@ -2487,9 +2488,13 @@ export interface PaymentRequest {
   attachments?: PaymentAttachment[]; // 付款说明材料（合同付款条款/进度确认单/结算单等）
   /** 🆕 付款类型：contract=按合同付款（自办展代理合同比例付款）；non_contract=非合同付款（质保金/履约保证金）；contract_general=合同付款申请（招采/非招采支出类执行中合同，金额直填+敞口校验） */
   paymentKind?: 'contract' | 'non_contract' | 'contract_general';
-  /** 🆕 合同付款申请：付款银行账号（我方出账）与收款银行账号（对方，可从合同「对方收款信息」带出） */
-  payBankAccount?: string;
-  receiptBankAccount?: string;
+  /** 🆕 合同付款申请：收付款账户对公三要素（收款侧可从合同「对方收款信息」带出；付款侧为我方出账账户） */
+  receiptAccountName?: string;    // 收款户名（对方开户名称）
+  receiptBankName?: string;       // 收款开户行
+  receiptBankAccountNo?: string;  // 收款银行账号
+  payAccountName?: string;        // 付款户名（我方出账名称）
+  payBankName?: string;           // 付款开户行（我方）
+  payBankAccountNo?: string;      // 付款银行账号（我方出账）
   /** 🆕 非合同付款的保证金类型：warranty=质保金；performance_bond=履约保证金 */
   bondType?: 'warranty' | 'performance_bond';
   totalAppliedAmount?: number;    // 累计申请付款（保存时自动聚合该合同全部已提交申请，含本笔）
@@ -2645,8 +2650,13 @@ export interface NonContractPayment {
   payCategory: NonContractPayCategory;
   payType: string;                   // 退款类型（固定三选）或付款类型（举例下拉）
   requestAmount: number;             // 本次付款金额（非招采默认=保证金金额）
-  bankAccountOut?: string;           // 付款银行账号（我方出账）
-  bankAccountIn?: string;            // 收款银行账号（对方）
+  /** 🆕 收付款账户对公三要素（收款侧可从合同「对方收款信息」带出；付款侧为我方出账账户） */
+  receiptAccountName?: string;       // 收款户名（对方开户名称）
+  receiptBankName?: string;          // 收款开户行
+  receiptBankAccountNo?: string;     // 收款银行账号
+  payAccountName?: string;           // 付款户名（我方出账名称）
+  payBankName?: string;              // 付款开户行（我方）
+  payBankAccountNo?: string;         // 付款银行账号（我方出账）
   description?: string;              // 付款说明
   status: 'draft' | 'pending' | 'approved' | 'rejected';
   applicant?: string;

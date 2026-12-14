@@ -1738,8 +1738,76 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 37,
+      version: 38,
       migrate: (persistedState: any, version: number) => {
+        if (version < 38) {
+          // v37→v38：🆕 收付款账户对公三要素改造（户名/开户行/银行账号）——
+          // ① 演示合同按 id 合并 payeeAccountName（对方收款户名，默认=对方单位名），只补字段不覆盖用户改动；
+          // ② 旧付款单字段迁移：bankName/bankAccountNo/receiptBankAccount → 收款三要素，payBankAccount → 付款三要素，旧字段删除防新旧混杂；
+          // ③ 旧非合同付款单 bankAccountOut/bankAccountIn → 付款/收款三要素；
+          // ④ 付款/非合同付款演示单按 id 排重替换为 mock 最新版（含对公三要素）
+          const payeePatchMap = new Map<string, Partial<ContractLedger>>();
+          [
+            ...MOCK_CONTRACT_LEDGERS,
+            ...MOCK_AGENT_CONTRACTS,
+            ...SUPPLEMENT_DEMO_DATA.contractLedgers,
+          ].forEach((c) => {
+            if (c.payeeAccountName) payeePatchMap.set(c.id, { payeeAccountName: c.payeeAccountName });
+          });
+          if (payeePatchMap.size > 0) {
+            persistedState.contractLedgers = ((persistedState.contractLedgers as any[]) || []).map((c: any) => {
+              const patch = payeePatchMap.get(c.id);
+              return patch ? { ...c, ...patch } : c;
+            });
+          }
+          const OUR_COMPANY = '长沙国际会展中心管理有限公司';
+          // 付款申请旧单据：单字段 → 对公三要素（收款户名兜底=对方单位名；我方付款户名兜底=公司名）
+          persistedState.paymentRequests = ((persistedState.paymentRequests as any[]) || []).map((r: any) => {
+            const hasOld = r.bankName || r.bankAccountNo || r.receiptBankAccount || r.payBankAccount;
+            if (!hasOld) return r;
+            const next = { ...r };
+            next.receiptBankName = next.receiptBankName || next.bankName || '';
+            next.receiptBankAccountNo = next.receiptBankAccountNo || next.receiptBankAccount || next.bankAccountNo || '';
+            next.receiptAccountName = next.receiptAccountName || next.counterpartyName || '';
+            next.payBankAccountNo = next.payBankAccountNo || next.payBankAccount || '';
+            next.payAccountName = next.payAccountName || OUR_COMPANY;
+            delete next.bankName;
+            delete next.bankAccountNo;
+            delete next.receiptBankAccount;
+            delete next.payBankAccount;
+            return next;
+          });
+          // 非合同付款旧单据：bankAccountOut/bankAccountIn → 付款/收款三要素
+          persistedState.nonContractPayments = ((persistedState.nonContractPayments as any[]) || []).map((r: any) => {
+            const hasOld = r.bankAccountOut || r.bankAccountIn;
+            if (!hasOld) return r;
+            const next = { ...r };
+            next.payBankAccountNo = next.payBankAccountNo || next.bankAccountOut || '';
+            next.payAccountName = next.payAccountName || OUR_COMPANY;
+            next.receiptBankAccountNo = next.receiptBankAccountNo || next.bankAccountIn || '';
+            next.receiptAccountName = next.receiptAccountName || next.counterpartyName || '';
+            delete next.bankAccountOut;
+            delete next.bankAccountIn;
+            return next;
+          });
+          // 付款/非合同付款演示单按 id 排重替换为 mock 最新版（补齐对公三要素）
+          const PR_DEMO_IDS_V38 = ['PR-112801', 'PR-112802', 'PR-112803', 'PR-CG-101', 'PR-CG-102', 'PR-CG-103', 'PR-CG-104', 'PR-CG-105', 'PR-CG-106', 'PR-CG-107', 'PR-CG-108', 'PR-CG-109', 'PR-CG-110', 'PR-CG-111', 'PR-CG-112'];
+          const newPrV38 = MOCK_PAYMENT_REQUESTS.filter((r) => PR_DEMO_IDS_V38.includes(r.id));
+          persistedState.paymentRequests = [
+            ...((persistedState.paymentRequests as any[]) || []).filter(
+              (r: any) => !newPrV38.some((m) => m.id === r.id),
+            ),
+            ...newPrV38,
+          ];
+          const NCP_DEMO_IDS_V38 = ['NCP-20261210-001', 'NCP-20261208-002', 'NCP-20261207-003', 'NCP-20261206-004'];
+          const newNcpV38 = MOCK_NON_CONTRACT_PAYMENTS.filter((r) => NCP_DEMO_IDS_V38.includes(r.id));
+          persistedState.nonContractPayments = [
+            ...((persistedState.nonContractPayments as any[]) || []).filter(
+              (r: any) => !newNcpV38.some((m) => m.id === r.id),
+            ),
+            ...newNcpV38,
+          ];
+        }
         if (version < 37) {
           // v36→v37：🆕 所属项目字段贯穿（合同→付款申请）——
           // ① 演示合同按 id 合并 projectName（招采取关联需求项目 / 非招采·自办展手填），只补字段不覆盖用户改动；

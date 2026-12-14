@@ -856,9 +856,9 @@ export default function ExpenseReimbursementPage() {
                     options={[{ value: '', label: '请选择' }, ...suppliers.map((s) => ({ value: s.id, label: s.name }))]}
                   />
                 ) : (
-                  <Input label="收款人 *" value={form.payeeName || ''} onChange={(e) => update({ payeeName: e.target.value })} disabled={isDetail} />
+                  <Input label="收款户名 *（收款人）" value={form.payeeName || ''} onChange={(e) => update({ payeeName: e.target.value })} disabled={isDetail} placeholder="个人姓名或单位名称" />
                 )}
-                <Input label="收款人银行账户 *" value={form.bankAccount || ''} onChange={(e) => update({ bankAccount: e.target.value })} disabled={isDetail} placeholder="银行卡号" />
+                <Input label="收款银行账号 *" value={form.bankAccount || ''} onChange={(e) => update({ bankAccount: e.target.value })} disabled={isDetail} placeholder="银行卡号 / 对公账号" />
                 <Input label="开户行名称 *" value={form.bankName || ''} onChange={(e) => update({ bankName: e.target.value })} disabled={isDetail} placeholder="如：中国银行长沙窑岭支行" />
                 <Input label="联系方式" value={form.contactPhone || ''} onChange={(e) => update({ contactPhone: e.target.value })} disabled={isDetail} />
                 <Input label="供应商（选填，备注供应商开票信息）" value={form.supplierName || ''} onChange={(e) => update({ supplierName: e.target.value })} disabled={isDetail || form.payeeKind === 'supplier'} placeholder="无" />

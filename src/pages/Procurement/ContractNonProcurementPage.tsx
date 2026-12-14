@@ -690,10 +690,16 @@ function ContractNonProcurementForm({ form, update, amountDetails, setAmountDeta
               <span className="text-xs text-orange-600 ml-2">勾选后：付款申请支付金额可超过合同总金额（如框架类持续采购合同）；不勾选：累计付款不得超过合同总金额</span>
             </label>
           </div>
-          {/* 🆕 对方收款信息（非必填，付款申请选合同后自动带出） */}
+          {/* 🆕 对方收款信息（对公三要素，非必填，付款申请选合同后自动带出） */}
           <div className="mt-3">
-            <div className="text-sm font-medium text-slate-700 mb-2">对方收款信息（非必填，付款申请时自动带出；合同未填则在付款申请中填写）</div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="text-sm font-medium text-slate-700 mb-2">对方收款信息（对公三要素，非必填；付款申请时自动带出，合同未填则在付款申请中填写）</div>
+            <div className="grid grid-cols-3 gap-4">
+              <Input
+                label="对方户名"
+                value={form.payeeAccountName || ''}
+                onChange={(e) => update({ payeeAccountName: e.target.value || undefined })}
+                placeholder="默认取对方单位名称"
+              />
               <Input
                 label="对方开户行名称"
                 value={form.payeeBankName || ''}
@@ -704,7 +710,7 @@ function ContractNonProcurementForm({ form, update, amountDetails, setAmountDeta
                 label="对方银行账号"
                 value={form.payeeBankAccountNo || ''}
                 onChange={(e) => update({ payeeBankAccountNo: e.target.value || undefined })}
-                placeholder="对方收款银行账号"
+                placeholder="对方对公收款银行账号"
               />
             </div>
           </div>
