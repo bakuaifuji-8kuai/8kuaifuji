@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-14 11:50 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-14 15:18 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-12-14",
     "entries": [
+      {
+        "type": "fix",
+        "scope": "合同",
+        "title": "非合同付款退款/付款类型选择后不生效（选了被弹回默认值）",
+        "commit": "23da4cd"
+      },
       {
         "type": "fix",
         "scope": "综合",
@@ -1003,13 +1009,14 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-14 11:50';
+export const AUTO_GENERATED_AT = '2026-12-14 15:18';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
   "stale": true,
-  "count": 3,
+  "count": 4,
   "commits": [
+    "2026-12-14 非合同付款退款/付款类型选择后不生效（选了被弹回默认值）",
     "2026-12-14 弹框 Portal 化修复 fixed 定位降级导致的弹框错位（底部内容/按钮不可达）",
     "2026-12-14 合同付款申请剩余可付始终显示计算值，敞口/非敞口标识移至合同信息卡",
     "2026-12-14 收付款账户对公三要素改造（户名/开户行/银行账号）"

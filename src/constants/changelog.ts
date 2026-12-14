@@ -122,6 +122,12 @@ export const CHANGELOG: ChangeDay[] = [
         detail: '根因——页面任意祖先带 transform 时（Card 公共组件 hover:-translate-y-0.5 鼠标悬停即写入 transform），按 CSS 规范 transform 创建 containing block，弹框 position:fixed 降级为相对该祖先定位：不再相对视口居中，长表单弹框底部（含提交按钮区）被推到视口外且无法滚动查看，且随鼠标 hover 位置时好时坏。修复——Modal 公共组件与验收附件图片预览大图改用 createPortal 渲染到 document.body，弹层脱离页面 DOM 树，fixed 永远相对视口；全局所有弹框一次性修复。Playwright 真实复现验证：修复前弹框 top=359/bottom=1088（视口 810 超出 278px），修复后 top=41/bottom=770 完整居中可见',
         commit: '7a82756',
       },
+      {
+        type: 'fix', scope: '付款申请',
+        title: '非合同付款退款/付款类型选择后不生效（选了被弹回默认值）',
+        detail: '根因——退款/付款类型原生 select 渲染在付款大类卡片内部，卡片 onClick 会重置二级类型；Chromium 真实鼠标操作下，用户在原生下拉选完选项后浏览器会向 select 元素合成一次 click，冒泡到大类卡片把刚选的类型重置回默认值，表现为「选了没变化」。修复——大类未变化时 handleCategoryChange 直接返回不再重置二级类型，大类切换重置逻辑不变；Playwright 合成 click 模拟验证押金/通用押金/货款三场景选值均保持',
+        commit: '23da4cd',
+      },
     ],
   },
 
