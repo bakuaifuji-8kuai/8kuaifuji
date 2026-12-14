@@ -2495,6 +2495,10 @@ export interface PaymentRequest {
   payAccountName?: string;        // 付款户名（我方出账名称）
   payBankName?: string;           // 付款开户行（我方）
   payBankAccountNo?: string;      // 付款银行账号（我方出账）
+  /** 🆕 发票登记（合同付款申请/自办展付款申请，非必填；非合同付款退款性质不登记）：价税分离口径 税额=付款金额÷(1+税率)×税率 */
+  invoiceIsVat?: boolean;         // 是否增值税专用发票
+  invoiceTaxRate?: number;        // 税率（%，如 13/9/6/3/0）
+  invoiceTaxAmount?: number;      // 税额（元，按付款金额自动价税分离可手改）
   /** 🆕 非合同付款的保证金类型：warranty=质保金；performance_bond=履约保证金 */
   bondType?: 'warranty' | 'performance_bond';
   totalAppliedAmount?: number;    // 累计申请付款（保存时自动聚合该合同全部已提交申请，含本笔）

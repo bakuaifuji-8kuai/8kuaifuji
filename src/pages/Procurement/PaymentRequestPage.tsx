@@ -200,26 +200,41 @@ export default function PaymentRequestPage() {
       summary: c.mainContent || '',
       // 所属项目：从合同 projectName 带出（代理合同通常未填，可手填）
       projectName: (c as any).projectName || '',
-      // 切换合同后清掉金额相关（重新填比例）
+      // 切换合同后清掉金额相关（重新填比例）与发票登记
       paidPercent: undefined,
       requestAmount: undefined,
+      invoiceIsVat: undefined,
+      invoiceTaxRate: undefined,
+      invoiceTaxAmount: undefined,
     });
   };
 
-  /** 付款比例变化 → 本次申请付款自动计算（= 合同金额 × 比例%） */
+  /** 发票价税分离：税额 = 付款金额 ÷ (1+税率) × 税率（保留 2 位） */
+  const calcTaxAmount = (amount?: number, rate?: number) =>
+    rate != null && amount && amount > 0
+      ? Math.round((amount / (1 + rate / 100)) * (rate / 100) * 100) / 100
+      : undefined;
+
+  /** 付款比例变化 → 本次申请付款自动计算（= 合同金额 × 比例%），税率已选时同步重算税额 */
   const handlePercentChange = (v: string) => {
     const percent = v === '' ? undefined : Number(v);
     const amount = percent != null && form.contractAmount ? Math.round(form.contractAmount * percent) / 100 : undefined;
-    update({ paidPercent: percent, requestAmount: amount });
+    update({ paidPercent: percent, requestAmount: amount, invoiceTaxAmount: calcTaxAmount(amount, form.invoiceTaxRate) });
   };
 
-  /** 本次申请付款变化 → 付款比例自动反算（= 金额 / 合同金额 × 100%，保留 2 位） */
+  /** 本次申请付款变化 → 付款比例自动反算（= 金额 / 合同金额 × 100%，保留 2 位），税率已选时同步重算税额 */
   const handleAmountChange = (v: string) => {
     const amount = v === '' ? undefined : Number(v);
     const percent = amount != null && form.contractAmount
       ? Math.round((amount / form.contractAmount) * 10000) / 100
       : undefined;
-    update({ requestAmount: amount, paidPercent: percent });
+    update({ requestAmount: amount, paidPercent: percent, invoiceTaxAmount: calcTaxAmount(amount, form.invoiceTaxRate) });
+  };
+
+  /** 税率变化 → 按当前付款金额重算税额 */
+  const handleInvoiceTaxRate = (v: string) => {
+    const rate = v === '' ? undefined : Number(v);
+    update({ invoiceTaxRate: rate, invoiceTaxAmount: calcTaxAmount(form.requestAmount, rate) });
   };
 
   // ========== 🆕 非合同付款：打开/选择合同/保存 ==========
@@ -481,6 +496,15 @@ export default function PaymentRequestPage() {
     { key: 'paidPercent', title: '付款比例', width: '80px', align: 'right', render: (r) => (r.paidPercent != null ? `${r.paidPercent}%` : '-') },
     { key: 'requestAmount', title: '本次申请付款', width: '120px', align: 'right', render: (r) => <span className="font-semibold text-indigo-600">{fmt(r.requestAmount)}</span> },
     { key: 'totalAppliedAmount', title: '累计申请付款', width: '120px', align: 'right', render: (r) => fmt(r.totalAppliedAmount) },
+    {
+      key: 'invoice', title: '发票', width: '150px',
+      render: (r) => {
+        if (r.invoiceIsVat == null && r.invoiceTaxRate == null && r.invoiceTaxAmount == null) return <span className="text-slate-300">-</span>;
+        const brief = [r.invoiceIsVat != null ? (r.invoiceIsVat ? '专票' : '普票') : '', r.invoiceTaxRate != null ? `${r.invoiceTaxRate}%` : '', r.invoiceTaxAmount != null ? fmt(r.invoiceTaxAmount) : ''].filter(Boolean).join(' · ');
+        const full = [r.invoiceIsVat != null ? (r.invoiceIsVat ? '增值税专用发票' : '普通发票') : '', r.invoiceTaxRate != null ? `税率 ${r.invoiceTaxRate}%` : '', r.invoiceTaxAmount != null ? `税额 ${fmt(r.invoiceTaxAmount)}` : ''].filter(Boolean).join(' / ');
+        return <span className="block max-w-[150px] truncate text-xs text-slate-600" title={full}>{brief}</span>;
+      },
+    },
     { key: 'expenseDepartment', title: '支出部门', width: '90px' },
     { key: 'applicant', title: '申请人', width: '90px' },
     { key: 'createTime', title: '申请时间', width: '160px' },
@@ -692,6 +716,40 @@ export default function PaymentRequestPage() {
                 disabled={isDetail}
                 placeholder="选合同后自动带出，合同未填可手动填写（选填）"
               />
+              {/* 🆕 发票登记（价税分离，非必填） */}
+              <Select
+                label="是否增值税专用发票"
+                value={form.invoiceIsVat == null ? '' : String(form.invoiceIsVat)}
+                onChange={(e) => update({ invoiceIsVat: e.target.value === '' ? undefined : e.target.value === 'true' })}
+                disabled={isDetail}
+                options={[
+                  { value: '', label: '请选择' },
+                  { value: 'true', label: '是' },
+                  { value: 'false', label: '否' },
+                ]}
+              />
+              <Select
+                label="税率（%）"
+                value={form.invoiceTaxRate == null ? '' : String(form.invoiceTaxRate)}
+                onChange={(e) => handleInvoiceTaxRate(e.target.value)}
+                disabled={isDetail}
+                options={[
+                  { value: '', label: '请选择' },
+                  { value: '13', label: '13%' },
+                  { value: '9', label: '9%' },
+                  { value: '6', label: '6%' },
+                  { value: '3', label: '3%' },
+                  { value: '0', label: '0%' },
+                ]}
+              />
+              <Input
+                label="税额（元）"
+                type="number"
+                value={form.invoiceTaxAmount == null ? '' : String(form.invoiceTaxAmount)}
+                onChange={(e) => update({ invoiceTaxAmount: e.target.value === '' ? undefined : Number(e.target.value) })}
+                disabled={isDetail}
+                placeholder="选税率后按价税分离自动算出，可修改"
+              />
               {/* 🆕 收款账户对公三要素（从代理商档案带出，可编辑修改） */}
               <Input
                 label="收款户名（对方）"
@@ -851,6 +909,12 @@ export default function PaymentRequestPage() {
               <div>本次申请付款：<b className="text-indigo-600">{fmt(approveModal.requestAmount)}</b>（比例 {approveModal.paidPercent}%）</div>
               <div>累计申请付款：{fmt(approveModal.totalAppliedAmount)}</div>
               <div>收款账户：{approveModal.receiptAccountName || '-'} · {approveModal.receiptBankName || '-'} · {approveModal.receiptBankAccountNo || '-'}</div>
+              <div>
+                发票信息：
+                {(approveModal.invoiceIsVat == null && approveModal.invoiceTaxRate == null && approveModal.invoiceTaxAmount == null)
+                  ? <span className="text-slate-400">未登记</span>
+                  : [approveModal.invoiceIsVat != null ? (approveModal.invoiceIsVat ? '增值税专用发票' : '普通发票') : '', approveModal.invoiceTaxRate != null ? `税率 ${approveModal.invoiceTaxRate}%` : '', approveModal.invoiceTaxAmount != null ? `税额 ${fmt(approveModal.invoiceTaxAmount)}` : ''].filter(Boolean).join(' · ')}
+              </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">

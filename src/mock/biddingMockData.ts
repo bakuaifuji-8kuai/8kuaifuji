@@ -2360,6 +2360,7 @@ export const MOCK_AGENT_CONTRACTS: ContractLedger[] = [
 export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   {
     id: 'PR-112801', paymentNo: 'FK-20261125-001',
+    invoiceIsVat: true, invoiceTaxRate: 6, invoiceTaxAmount: 14622.64,
     contractId: 'HT-AG-DEMO1', contractNo: 'HT-20261128AG1', contractName: '2027 新春自办展招展代理合同—长沙星展',
     contractType: 'self_host', formation: 'agency_contract', agentId: 'AG-112801',
     counterpartyName: '长沙星展会展代理有限公司', counterpartyAddress: '长沙市天心区会展大道 88 号',
@@ -2376,6 +2377,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   },
   {
     id: 'PR-112802', paymentNo: 'FK-20261127-002',
+    invoiceIsVat: true, invoiceTaxRate: 6, invoiceTaxAmount: 14622.64,
     contractId: 'HT-AG-DEMO1', contractNo: 'HT-20261128AG1', contractName: '2027 新春自办展招展代理合同—长沙星展',
     contractType: 'self_host', formation: 'agency_contract', agentId: 'AG-112801',
     counterpartyName: '长沙星展会展代理有限公司', counterpartyAddress: '长沙市天心区会展大道 88 号',
@@ -2391,6 +2393,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   },
   {
     id: 'PR-112803', paymentNo: 'FK-20261127-003',
+    invoiceIsVat: false, invoiceTaxRate: 6, invoiceTaxAmount: 5094.34,
     contractId: 'HT-AG-DEMO2', contractNo: 'HT-20261128AG2', contractName: '2027 春季合办展招商代理合同—湖南中展',
     contractType: 'joint_host', formation: 'agency_contract', agentId: 'AG-112802',
     counterpartyName: '湖南中展招商代理有限公司', counterpartyAddress: '长沙市开福区湘江北路 66 号',
@@ -2408,6 +2411,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-10 年度会展综合服务框架合同（招采·执行中）→ FK-20261205-101
   {
     id: 'PR-CG-101', paymentNo: 'FK-20261205-101',
+    invoiceIsVat: true, invoiceTaxRate: 6, invoiceTaxAmount: 6792.45,
     contractId: 'HT-DEMO2-10', contractNo: 'HT-202610010', contractName: '年度会展综合服务框架合同',
     contractType: 'non_engineering', formation: 'state_owned_xunbi',
     counterpartyName: '恒盛展览服务有限公司',
@@ -2424,6 +2428,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-11 展馆智慧导览系统实施工程合同（招采·执行中）→ FK-20261207-102
   {
     id: 'PR-CG-102', paymentNo: 'FK-20261207-102',
+    invoiceIsVat: true, invoiceTaxRate: 9, invoiceTaxAmount: 11772,
     contractId: 'HT-DEMO2-11', contractNo: 'HT-202610011', contractName: '展馆智慧导览系统实施工程合同',
     contractType: 'engineering', formation: 'legal_bidding',
     counterpartyName: '南方建材公司',
@@ -2439,6 +2444,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-17 展馆数字显示设备采购与维保服务合同（非招采·执行中）→ FK-20261204-103
   {
     id: 'PR-CG-103', paymentNo: 'FK-20261204-103',
+    invoiceIsVat: true, invoiceTaxRate: 13, invoiceTaxAmount: 6442.48,
     contractId: 'HT-DEMO2-17', contractNo: 'HT-202610017', contractName: '展馆数字显示设备采购与维保服务合同（质保金）',
     contractType: 'non_engineering_service', formation: 'exhibition_venue',
     counterpartyName: '星光显示技术',
@@ -2455,6 +2461,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-18 展馆安消防系统年度维保合同（招采·执行中）→ FK-20261206-104
   {
     id: 'PR-CG-104', paymentNo: 'FK-20261206-104',
+    invoiceIsVat: true, invoiceTaxRate: 6, invoiceTaxAmount: 1811.32,
     contractId: 'HT-DEMO2-18', contractNo: 'HT-202610018', contractName: '展馆安消防系统年度维保合同（履约保证金）',
     contractType: 'non_engineering', formation: 'state_owned_direct',
     counterpartyName: '西部材料科技',
@@ -2470,6 +2477,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-11 展馆智慧导览系统实施工程合同（招采·执行中）第二期 → FK-20261207-105
   {
     id: 'PR-CG-105', paymentNo: 'FK-20261207-105',
+    invoiceIsVat: true, invoiceTaxRate: 9, invoiceTaxAmount: 23544,
     contractId: 'HT-DEMO2-11', contractNo: 'HT-202610011', contractName: '展馆智慧导览系统实施工程合同',
     contractType: 'engineering', formation: 'legal_bidding',
     counterpartyName: '南方建材公司',
@@ -2485,6 +2493,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-10 年度会展综合服务框架合同（招采·执行中）第二期草稿 → FK-20261208-106
   {
     id: 'PR-CG-106', paymentNo: 'FK-20261208-106',
+    invoiceIsVat: true, invoiceTaxRate: 6, invoiceTaxAmount: 6792.45,
     contractId: 'HT-DEMO2-10', contractNo: 'HT-202610010', contractName: '年度会展综合服务框架合同',
     contractType: 'non_engineering', formation: 'state_owned_xunbi',
     counterpartyName: '恒盛展览服务有限公司',
@@ -2500,6 +2509,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-09 展会证件套装及打印耗材采购合同（招采·执行中）→ FK-20261202-107
   {
     id: 'PR-CG-107', paymentNo: 'FK-20261202-107',
+    invoiceIsVat: true, invoiceTaxRate: 13, invoiceTaxAmount: 3393,
     contractId: 'HT-DEMO2-09', contractNo: 'HT-202610009', contractName: '展会证件套装及打印耗材采购合同',
     contractType: 'non_engineering', formation: 'state_owned_framework',
     counterpartyName: '龙腾办公家具',
@@ -2516,6 +2526,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-16 展馆开荒与展期保洁服务合同（招采·执行中）→ FK-20261128-108（已驳回）
   {
     id: 'PR-CG-108', paymentNo: 'FK-20261128-108',
+    invoiceIsVat: false, invoiceTaxRate: 6, invoiceTaxAmount: 2060.38,
     contractId: 'HT-DEMO2-16', contractNo: 'HT-202610016', contractName: '展馆开荒与展期保洁服务合同',
     contractType: 'non_engineering', formation: 'voluntary_bidding',
     counterpartyName: '东方供应集团',
@@ -2533,6 +2544,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-16 展馆开荒与展期保洁服务合同（招采·执行中）驳回后重新起草 → FK-20261203-109
   {
     id: 'PR-CG-109', paymentNo: 'FK-20261203-109',
+    invoiceIsVat: false, invoiceTaxRate: 6, invoiceTaxAmount: 1030.19,
     contractId: 'HT-DEMO2-16', contractNo: 'HT-202610016', contractName: '展馆开荒与展期保洁服务合同',
     contractType: 'non_engineering', formation: 'voluntary_bidding',
     counterpartyName: '东方供应集团',
@@ -2548,6 +2560,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-AG-DEMO1 2027 新春自办展招展代理合同（非招采·执行中）→ FK-20261201-110
   {
     id: 'PR-CG-110', paymentNo: 'FK-20261201-110',
+    invoiceIsVat: false, invoiceTaxRate: 6, invoiceTaxAmount: 4867.92,
     contractId: 'HT-AG-DEMO1', contractNo: 'HT-20261128AG1', contractName: '2027 新春自办展招展代理合同—长沙星展',
     contractType: 'self_host', formation: 'agency_contract',
     counterpartyName: '长沙星展会展代理有限公司',
@@ -2563,6 +2576,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-DEMO2-17 展馆数字显示设备采购与维保服务合同（非招采·执行中）第二期 → FK-20261205-111
   {
     id: 'PR-CG-111', paymentNo: 'FK-20261205-111',
+    invoiceIsVat: true, invoiceTaxRate: 13, invoiceTaxAmount: 9663.72,
     contractId: 'HT-DEMO2-17', contractNo: 'HT-202610017', contractName: '展馆数字显示设备采购与维保服务合同（质保金）',
     contractType: 'non_engineering_service', formation: 'exhibition_venue',
     counterpartyName: '星光显示技术',
@@ -2578,6 +2592,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
   // 链路：HT-AG-DEMO2 2027 春季合办展招商代理合同（非招采·执行中）→ FK-20261130-112
   {
     id: 'PR-CG-112', paymentNo: 'FK-20261130-112',
+    invoiceIsVat: false, invoiceTaxRate: 6, invoiceTaxAmount: 5094.34,
     contractId: 'HT-AG-DEMO2', contractNo: 'HT-20261128AG2', contractName: '2027 春季合办展招商代理合同—湖南中展',
     contractType: 'joint_host', formation: 'agency_contract',
     counterpartyName: '湖南中展招商代理有限公司',

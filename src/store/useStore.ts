@@ -1738,8 +1738,21 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 38,
+      version: 39,
       migrate: (persistedState: any, version: number) => {
+        if (version < 39) {
+          // v38→v39：🆕 付款申请发票登记（合同付款/自办展付款，价税分离）——
+          // ① 发票字段为可选新字段，旧单据无需迁移（未登记发票信息保持空展示「-」）；
+          // ② 付款演示单（PR 系列 15 条）按 id 排重替换为 mock 最新版（含发票登记字段）
+          const PR_DEMO_IDS_V39 = ['PR-112801', 'PR-112802', 'PR-112803', 'PR-CG-101', 'PR-CG-102', 'PR-CG-103', 'PR-CG-104', 'PR-CG-105', 'PR-CG-106', 'PR-CG-107', 'PR-CG-108', 'PR-CG-109', 'PR-CG-110', 'PR-CG-111', 'PR-CG-112'];
+          const newPrV39 = MOCK_PAYMENT_REQUESTS.filter((r) => PR_DEMO_IDS_V39.includes(r.id));
+          persistedState.paymentRequests = [
+            ...((persistedState.paymentRequests as any[]) || []).filter(
+              (r: any) => !newPrV39.some((m) => m.id === r.id),
+            ),
+            ...newPrV39,
+          ];
+        }
         if (version < 38) {
           // v37→v38：🆕 收付款账户对公三要素改造（户名/开户行/银行账号）——
           // ① 演示合同按 id 合并 payeeAccountName（对方收款户名，默认=对方单位名），只补字段不覆盖用户改动；
