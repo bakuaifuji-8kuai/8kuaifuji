@@ -84,7 +84,7 @@ export default function ContractPickerModal({
       open={open}
       title={title}
       onClose={onClose}
-      width="max-w-[880px]"
+      width="max-w-[950px]"
       footer={
         <>
           <span className="text-xs text-slate-500 mr-auto">
@@ -145,6 +145,7 @@ export default function ContractPickerModal({
                 <>
                   <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">合同性质</th>
                   <th className="py-2.5 text-right border-b border-[#ebeef5] text-slate-600">合同金额</th>
+                  <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">敞口</th>
                   <th className="py-2.5 text-center border-b border-[#ebeef5] text-slate-600">状态</th>
                 </>
               ) : isNcp ? (
@@ -164,7 +165,7 @@ export default function ContractPickerModal({
           <tbody>
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={isGeneral || isNcp ? 7 : 6} className="py-8 text-center text-slate-400 text-xs">
+                <td colSpan={isGeneral ? 8 : isNcp ? 7 : 6} className="py-8 text-center text-slate-400 text-xs">
                   {keyword
                     ? '没有匹配的合同'
                     : isGeneral
@@ -220,6 +221,13 @@ export default function ContractPickerModal({
                       </td>
                       <td className="py-2 text-right text-slate-700">
                         ¥{(c.amount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-2 text-center">
+                        {c.isOpenAmount ? (
+                          <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-orange-50 text-orange-600 border border-orange-200">敞口</span>
+                        ) : (
+                          <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200">非敞口</span>
+                        )}
                       </td>
                       <td className="py-2 text-center">
                         <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-600">
