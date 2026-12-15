@@ -38,9 +38,12 @@ const OUR_COMPANY_NAME = '长沙国际会展中心管理有限公司';
  *    · 非招采类：勾选「是否收取履约保证金」（performanceBond.isEnabled）且已填保证金金额
  * 2. 勾选非招采类合同后，保证金金额自动作为「本次付款金额」默认值（可修改）；招采类手工填写
  * 3. 付款类型两级：大类（退款类/付款类）→ 退款类型固定三选（合同履约保证金/押金/通用押金）或付款类型举例下拉
- * 4. 收付款银行账号：付款账号（我方出账，默认带出付款账户管理基本户三要素，可手改）+ 收款账号（对方，从合同带出/手输）
- * 5. 审批流：草稿 → 提交待审批 → 通过/驳回（复用付款申请审批模式）；合同可重复申请，仅校验金额>0
- * 6. 独立数据底座（nonContractPayments），不混入现有付款申请表
+ * 4. 收付款银行账号：付款账号（我方出账，从「财务付款管理 > 付款账户管理」下拉选择，三要素带出只读）+ 收款账号（对方，选合同带出/手输）
+ * 5. 审批流：草稿 → 提交待审批 → 通过/驳回（复用付款申请审批模式）；仅退款类型=「合同履约保证金」需要选合同
+ *    （招采类=履约评估考核合格 / 非招采类=收取履约保证金），押金/通用押金退款与付款类无需选合同、收款信息手填
+ * 6. 发票登记（仅付款类）：是否专票/税率/税额三字段，专票选税率自动算税额、普票税率禁用税额手填；
+ *    票据 PDF+XML 走操作项【影像】成对上传，汇入发票管理；退还合同履约保证金选合同后带出合同归档影像
+ * 7. 独立数据底座（nonContractPayments），不混入现有付款申请表
  *
  * ⚠️ 本为 COS 静态演示原型：数据保存在浏览器 localStorage，仅同浏览器同源演示。
  */
@@ -71,6 +74,7 @@ export default function NonContractPaymentPage() {
   const deleteNonContractPayment = useStore((s) => s.deleteNonContractPayment);
   const contractLedgers = useStore((s) => s.contractLedgers);
   const evaluationRecords = useStore((s) => s.evaluationRecords);
+  const contractArchives = useStore((s) => s.contractArchives);
   const paymentAccounts = useStore((s) => s.paymentAccounts);
   const currentUser = useStore((s) => s.currentUser);
 
@@ -129,7 +133,8 @@ export default function NonContractPaymentPage() {
           const hit = r.contractNo?.toLowerCase().includes(kw) || r.contractName?.toLowerCase().includes(kw) || (r.counterpartyName || '').toLowerCase().includes(kw);
           if (!hit) return false;
         }
-        if (applied.source && r.contractSource !== applied.source) return false;
+        if (applied.source === 'none') { if (r.contractSource) return false; }
+        else if (applied.source && r.contractSource !== applied.source) return false;
         if (applied.category && r.payCategory !== applied.category) return false;
         if (applied.payType && r.payType !== applied.payType) return false;
         if (applied.status && r.status !== applied.status) return false;
@@ -150,7 +155,14 @@ export default function NonContractPaymentPage() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ status: 'draft' });
+    // 付款账户默认带出基本户（未设置基本户时户名兜底公司名），可改选其他启用账户
+    const primary = paymentAccounts.find((a) => a.isPrimary && (a.status || 'active') !== 'disabled');
+    setForm({
+      status: 'draft',
+      payAccountName: primary?.accountName || OUR_COMPANY_NAME,
+      payBankName: primary?.bankName || '',
+      payBankAccountNo: primary?.bankAccountNo || '',
+    });
     setModalOpen(true);
   };
 
@@ -173,14 +185,13 @@ export default function NonContractPaymentPage() {
     if (editing) return;
     const cand = candidates.find((x) => x.contract.id === id);
     if (!cand) {
+      // 清空合同：保留用户已选的付款大类/类型与付款账户，只清合同/保证金/收款三要素
       update({
         contractId: '', contractNo: '', contractName: '', counterpartyName: '', contractAmount: undefined,
         contractSource: undefined as unknown as NonContractPaySource,
         perfRecordDate: undefined, bondAmount: undefined, bondReceiveDate: undefined,
-        payCategory: undefined, payType: '', requestAmount: undefined,
         receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '',
-        payAccountName: '', payBankName: '', payBankAccountNo: '',
-        description: '', projectName: '',
+        projectName: '',
       });
       return;
     }
@@ -222,10 +233,69 @@ export default function NonContractPaymentPage() {
   // 大类未变化时直接返回，不再重置二级类型。
   const handleCategoryChange = (cat: NonContractPayCategory) => {
     if (form.payCategory === cat) return;
+    // 切换大类：清空合同（仅退还合同履约保证金需要）与发票登记（仅付款类），收款三要素随合同清空
     update({
       payCategory: cat,
       payType: cat === 'refund' ? NON_CONTRACT_REFUND_TYPES[0] : NON_CONTRACT_PAYMENT_TYPES[0],
+      contractId: '', contractNo: '', contractName: '', counterpartyName: '', contractAmount: undefined,
+      contractSource: undefined as unknown as NonContractPaySource,
+      perfRecordDate: undefined, bondAmount: undefined, bondReceiveDate: undefined,
+      receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '',
+      invoiceIsVat: undefined, invoiceTaxRate: undefined, invoiceTaxAmount: undefined,
     });
+  };
+
+  /** 退款类型切换：切走/切回「合同履约保证金」时同步清空合同与保证金信息（仅该类型需要选合同） */
+  const handleRefundTypeChange = (t: string) => {
+    if (form.payType === t) return;
+    const leavingContract = t !== '合同履约保证金';
+    update({
+      payType: t,
+      ...(leavingContract ? {
+        contractId: '', contractNo: '', contractName: '', counterpartyName: '', contractAmount: undefined,
+        contractSource: undefined as unknown as NonContractPaySource,
+        perfRecordDate: undefined, bondAmount: undefined, bondReceiveDate: undefined,
+        receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '',
+        requestAmount: undefined, projectName: '',
+      } : {}),
+    });
+  };
+
+  /** 付款类型切换（付款类内部）：重置发票登记（发票要素随类型重新登记） */
+  const handlePayTypeChange = (t: string) => {
+    if (form.payType === t) return;
+    update({ payType: t, invoiceIsVat: undefined, invoiceTaxRate: undefined, invoiceTaxAmount: undefined });
+  };
+
+  // ========== 发票登记（仅付款类，价税分离口径，与合同付款申请同款） ==========
+  // 专票：选税率自动算税额（税额 = 付款金额 ÷ (1+税率) × 税率），可手改
+  // 普票：税率禁用不可选（清空），税额纯手填，付款金额变化不自动重算
+  const handleInvoiceVat = (v: string) => {
+    if (v === '') update({ invoiceIsVat: undefined, invoiceTaxRate: undefined, invoiceTaxAmount: undefined });
+    else if (v === 'false') update({ invoiceIsVat: false, invoiceTaxRate: undefined, invoiceTaxAmount: undefined });
+    else update({ invoiceIsVat: true });
+  };
+
+  const handleInvoiceTaxRate = (v: string) => {
+    const rate = v === '' ? undefined : Number(v);
+    const amt = rate != null && form.requestAmount && form.requestAmount > 0
+      ? Math.round(form.requestAmount / (1 + rate / 100) * (rate / 100) * 100) / 100
+      : undefined;
+    update({ invoiceTaxRate: rate, invoiceTaxAmount: amt });
+  };
+
+  /** 付款金额变化时按当前税率重算税额（普票不重算，税额手填；税率未选则不动） */
+  const handleAmountWithInvoice = (v: string) => {
+    const amount = v === '' ? undefined : Number(v);
+    if (form.invoiceIsVat === false) {
+      update({ requestAmount: amount });
+      return;
+    }
+    const rate = form.invoiceTaxRate;
+    const amt = rate != null && amount && amount > 0
+      ? Math.round(amount / (1 + rate / 100) * (rate / 100) * 100) / 100
+      : undefined;
+    update({ requestAmount: amount, invoiceTaxAmount: amt });
   };
 
   // ========== 操作项【影像】：票据附件管理（发票 PDF/XML 成对上传 + 票据影像；OCR 为演示占位） ==========
@@ -284,7 +354,9 @@ export default function NonContractPaymentPage() {
 
   // ========== 保存（草稿 / 提交审批） ==========
   const save = (submit: boolean) => {
-    if (!form.contractId) { alert('请先选择合同（招采履约评价合格 / 非招采收取履约保证金）！'); return; }
+    // 仅退款类型=「合同履约保证金」需要选合同（押金/通用押金退款与付款类无需选合同）
+    const needContract = form.payCategory === 'refund' && form.payType === '合同履约保证金';
+    if (needContract && !form.contractId) { alert('退还合同履约保证金必须先选择合同（招采履约评价合格 / 非招采收取履约保证金）！'); return; }
     if (!form.payCategory) { alert('请选择付款大类（退款类 / 付款类）！'); return; }
     if (!form.payType) { alert(form.payCategory === 'refund' ? '请选择退款类型！' : '请选择付款类型！'); return; }
     if (form.requestAmount == null || form.requestAmount <= 0) { alert('请填写本次付款金额（元），必须大于 0！'); return; }
@@ -297,6 +369,8 @@ export default function NonContractPaymentPage() {
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
     const finalForm: Partial<NonContractPayment> = {
       ...form,
+      // 无合同单：供应商单位回填收款户名（对方），列表/审批弹窗可见
+      counterpartyName: form.counterpartyName || form.receiptAccountName || undefined,
       status: submit ? 'pending' : 'draft',
     };
     if (editing) {
@@ -360,7 +434,11 @@ export default function NonContractPaymentPage() {
     { key: 'requestNo', title: '申请编号', width: '150px', render: (r) => <span className="font-medium text-indigo-600">{r.requestNo}</span> },
     {
       key: 'source', title: '合同来源', width: '150px',
-      render: (r) => <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${SOURCE_BADGE[r.contractSource]}`}>{SOURCE_LABEL[r.contractSource]}</span>,
+      render: (r) => r.contractSource ? (
+        <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${SOURCE_BADGE[r.contractSource]}`}>{SOURCE_LABEL[r.contractSource]}</span>
+      ) : (
+        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200">无合同</span>
+      ),
     },
     { key: 'contractNo', title: '合同编号', width: '130px', render: (r) => <span className="font-mono text-xs text-slate-600">{r.contractNo || '-'}</span> },
     {
@@ -385,6 +463,19 @@ export default function NonContractPaymentPage() {
     },
     { key: 'payType', title: '付款类型', width: '110px' },
     { key: 'requestAmount', title: '本次付款金额', width: '120px', align: 'right', render: (r) => <span className="font-semibold text-indigo-600">{fmt(r.requestAmount)}</span> },
+    {
+      key: 'invoice', title: '发票', width: '130px',
+      render: (r) => r.invoiceIsVat == null ? (
+        <span className="text-slate-300">-</span>
+      ) : (
+        <span
+          className="text-xs text-slate-700"
+          title={`${r.invoiceIsVat ? '专用发票' : '普通发票'}${r.invoiceTaxRate != null ? ` · 税率 ${r.invoiceTaxRate}%` : ''} · 税额 ${r.invoiceTaxAmount != null ? '¥' + r.invoiceTaxAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}`}
+        >
+          {r.invoiceIsVat ? '专票' : '普票'}{r.invoiceTaxRate != null ? ` · ${r.invoiceTaxRate}%` : ''}{r.invoiceTaxAmount != null ? ` · ¥${r.invoiceTaxAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}
+        </span>
+      ),
+    },
     { key: 'createTime', title: '申请时间', width: '160px' },
     {
       key: 'status', title: '状态', width: '90px',
@@ -426,6 +517,8 @@ export default function NonContractPaymentPage() {
   ];
 
   const isDetail = !editing && !!form.id && form.status !== 'draft';
+  // 仅退款类型=「合同履约保证金」需要选合同（押金/通用押金退款与付款类不选合同）
+  const needContract = form.payCategory === 'refund' && form.payType === '合同履约保证金';
   const selCand = candidates.find((x) => x.contract.id === form.contractId);
 
   return (
@@ -467,6 +560,7 @@ export default function NonContractPaymentPage() {
               { value: '', label: '全部' },
               { value: 'procurement_eval', label: '招采 · 履约评价' },
               { value: 'non_procurement_bond', label: '非招采 · 履约保证金' },
+              { value: 'none', label: '无合同（押金/付款类）' },
             ]}
           />
           <SearchField
@@ -494,7 +588,7 @@ export default function NonContractPaymentPage() {
         {/* 操作按钮区 */}
         <div className="flex items-center justify-between mb-3">
           <div className="text-sm text-slate-500 flex items-center gap-2">
-            <span>共 {filteredData.length} 笔申请（可选合同=招采履约评价合格 / 非招采收取履约保证金）</span>
+            <span>仅「退还合同履约保证金」需选合同（招采履约评价合格 / 非招采收取履约保证金）；押金/付款类无需选合同，付款类可登记发票</span>
           </div>
           <PrimaryButton onClick={openAdd}>+ 非合同付款申请</PrimaryButton>
         </div>
@@ -524,89 +618,89 @@ export default function NonContractPaymentPage() {
         }
       >
         <div className="space-y-5">
-          {/* ===== 一、选择合同 ===== */}
+          {/* ===== 一、付款类型 ===== */}
           <div>
             <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
-              一、选择合同（招采履约评价合格 / 非招采收取履约保证金）
+              <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>一、付款类型（大类二选一）
             </div>
-            <div className="flex items-center gap-2 mb-2">
-              <DefaultButton onClick={() => setPickerOpen(true)} disabled={isDetail || !!editing}>
-                🔍 {form.contractId ? '重新选择合同' : '选择合同'}
-              </DefaultButton>
-              {form.contractId && !selCand && (
-                <span className="text-xs text-slate-400">（当前关联合同不在候选列表中，仅展示）</span>
-              )}
-            </div>
-            {form.contractId && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-4 py-3">
-                <div className="text-sm font-semibold text-emerald-700 mb-2 flex items-center gap-2">
-                  📄 合同基本信息（自动带出）
-                  {form.contractSource && (
-                    <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${SOURCE_BADGE[form.contractSource]}`}>
-                      {SOURCE_LABEL[form.contractSource]}
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-3 gap-x-6 gap-y-1.5 text-[13px]">
-                  <div className="text-slate-600">合同编号：<b className="font-mono text-indigo-600">{form.contractNo || '-'}</b></div>
-                  <div className="col-span-2 text-slate-600">合同名称：<b className="text-slate-800">{form.contractName || '-'}</b></div>
-                  <div className="text-slate-600">供应商单位：<b className="text-slate-800">{form.counterpartyName || '-'}</b></div>
-                  <div className="text-slate-600">合同金额：<b className="text-indigo-700">{fmt(form.contractAmount)}</b></div>
-                  {form.contractSource === 'procurement_eval' && (
-                    <div className="text-slate-600">履约评估合格：<b className="text-emerald-600">{form.perfRecordDate || '-'} 通过</b></div>
-                  )}
-                  {form.contractSource === 'non_procurement_bond' && (
-                    <>
-                      <div className="text-slate-600">保证金金额：<b className="text-amber-600">{fmt(form.bondAmount)}</b></div>
-                      <div className="text-slate-600">保证金收款时间：<span className="text-slate-800">{form.bondReceiveDate || '-'}</span></div>
-                    </>
-                  )}
-                </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className={`rounded-lg border px-3 py-2.5 transition-all ${form.payCategory === 'refund' ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-400' : 'border-slate-200 bg-white hover:border-indigo-300'} ${isDetail ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
+                onClick={() => !isDetail && handleCategoryChange('refund')}>
+                <div className="text-sm font-semibold text-slate-800">退款类</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">合同履约保证金（需选合同）/ 押金 / 通用押金</div>
+                {form.payCategory === 'refund' && (
+                  <div className="mt-2">
+                    <Select
+                      label="退款类型 *"
+                      value={form.payType || ''}
+                      onChange={(e) => handleRefundTypeChange(e.target.value)}
+                      disabled={isDetail}
+                      options={NON_CONTRACT_REFUND_TYPES.map((t) => ({ value: t, label: t }))}
+                    />
+                  </div>
+                )}
               </div>
-            )}
+              <div className={`rounded-lg border px-3 py-2.5 transition-all ${form.payCategory === 'payment' ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-400' : 'border-slate-200 bg-white hover:border-indigo-300'} ${isDetail ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
+                onClick={() => !isDetail && handleCategoryChange('payment')}>
+                <div className="text-sm font-semibold text-slate-800">付款类</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">正常支付款项（无需选合同，可登记发票）</div>
+                {form.payCategory === 'payment' && (
+                  <div className="mt-2">
+                    <Select
+                      label="付款类型 *"
+                      value={form.payType || ''}
+                      onChange={(e) => handlePayTypeChange(e.target.value)}
+                      disabled={isDetail}
+                      options={NON_CONTRACT_PAYMENT_TYPES.map((t) => ({ value: t, label: t }))}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* ===== 二、付款类型 ===== */}
-          {form.contractId && (
+          {/* ===== 二、选择合同（仅退还合同履约保证金需要；押金/通用押金/付款类不选合同） ===== */}
+          {(needContract || !!form.contractId) && (
             <div>
               <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>二、付款类型（大类二选一）
+                <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
+                二、选择合同（退还合同履约保证金时必选：招采履约评价合格 / 非招采收取履约保证金）
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className={`rounded-lg border px-3 py-2.5 transition-all ${form.payCategory === 'refund' ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-400' : 'border-slate-200 bg-white hover:border-indigo-300'} ${isDetail ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
-                  onClick={() => !isDetail && handleCategoryChange('refund')}>
-                  <div className="text-sm font-semibold text-slate-800">退款类</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">退还收取的保证金 / 押金</div>
-                  {form.payCategory === 'refund' && (
-                    <div className="mt-2">
-                      <Select
-                        label="退款类型 *"
-                        value={form.payType || ''}
-                        onChange={(e) => update({ payType: e.target.value })}
-                        disabled={isDetail}
-                        options={NON_CONTRACT_REFUND_TYPES.map((t) => ({ value: t, label: t }))}
-                      />
-                    </div>
-                  )}
-                </div>
-                <div className={`rounded-lg border px-3 py-2.5 transition-all ${form.payCategory === 'payment' ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-400' : 'border-slate-200 bg-white hover:border-indigo-300'} ${isDetail ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
-                  onClick={() => !isDetail && handleCategoryChange('payment')}>
-                  <div className="text-sm font-semibold text-slate-800">付款类</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">正常支付款项（类型举例下拉）</div>
-                  {form.payCategory === 'payment' && (
-                    <div className="mt-2">
-                      <Select
-                        label="付款类型 *"
-                        value={form.payType || ''}
-                        onChange={(e) => update({ payType: e.target.value })}
-                        disabled={isDetail}
-                        options={NON_CONTRACT_PAYMENT_TYPES.map((t) => ({ value: t, label: t }))}
-                      />
-                    </div>
-                  )}
-                </div>
+              <div className="flex items-center gap-2 mb-2">
+                <DefaultButton onClick={() => setPickerOpen(true)} disabled={isDetail || !!editing}>
+                  🔍 {form.contractId ? '重新选择合同' : '选择合同'}
+                </DefaultButton>
+                {form.contractId && !selCand && (
+                  <span className="text-xs text-slate-400">（当前关联合同不在候选列表中，仅展示）</span>
+                )}
               </div>
+              {form.contractId && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-4 py-3">
+                  <div className="text-sm font-semibold text-emerald-700 mb-2 flex items-center gap-2">
+                    📄 合同基本信息（自动带出）
+                    {form.contractSource && (
+                      <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${SOURCE_BADGE[form.contractSource]}`}>
+                        {SOURCE_LABEL[form.contractSource]}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-x-6 gap-y-1.5 text-[13px]">
+                    <div className="text-slate-600">合同编号：<b className="font-mono text-indigo-600">{form.contractNo || '-'}</b></div>
+                    <div className="col-span-2 text-slate-600">合同名称：<b className="text-slate-800">{form.contractName || '-'}</b></div>
+                    <div className="text-slate-600">供应商单位：<b className="text-slate-800">{form.counterpartyName || '-'}</b></div>
+                    <div className="text-slate-600">合同金额：<b className="text-indigo-700">{fmt(form.contractAmount)}</b></div>
+                    {form.contractSource === 'procurement_eval' && (
+                      <div className="text-slate-600">履约评估合格：<b className="text-emerald-600">{form.perfRecordDate || '-'} 通过</b></div>
+                    )}
+                    {form.contractSource === 'non_procurement_bond' && (
+                      <>
+                        <div className="text-slate-600">保证金金额：<b className="text-amber-600">{fmt(form.bondAmount)}</b></div>
+                        <div className="text-slate-600">保证金收款时间：<span className="text-slate-800">{form.bondReceiveDate || '-'}</span></div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -631,11 +725,38 @@ export default function NonContractPaymentPage() {
                   </div>
                 )}
               </div>
+              {/* 合同归档影像：退还合同履约保证金（选合同）时从「合同归档」带出，便于审核时查看合同原件 */}
+              {needContract && form.contractId && (() => {
+                const archiveFiles = contractArchives
+                  .filter((a) => a.status === 'approved' && (a.contractIds || []).includes(form.contractId))
+                  .flatMap((a) => a.attachments || []);
+                return (
+                  <div className="mt-2 rounded-lg border border-violet-200 bg-violet-50/40 px-4 py-3">
+                    <div className="text-sm font-semibold text-violet-700 mb-2">🗂 合同归档影像（自动从合同归档带出，点击查看）</div>
+                    {archiveFiles.length === 0 ? (
+                      <div className="text-xs text-slate-400">该合同暂无归档影像（合同归档审批通过后自动带出显示）</div>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {archiveFiles.map((f) => (
+                          <button
+                            key={f.id}
+                            onClick={() => window.open(f.filePath, '_blank')}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-violet-200 text-xs text-violet-700 hover:border-violet-400 hover:text-violet-600 transition-colors"
+                            title="点击查看"
+                          >
+                            📄 {f.fileName}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 
           {/* ===== 四、付款信息 ===== */}
-          {form.contractId && (
+          {form.payCategory && (
             <div>
               <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>四、付款信息
@@ -647,11 +768,52 @@ export default function NonContractPaymentPage() {
                     type="number" min="0" step="0.01"
                     disabled={isDetail}
                     value={form.requestAmount ?? ''}
-                    onChange={(e) => update({ requestAmount: e.target.value === '' ? undefined : Number(e.target.value) })}
+                    onChange={(e) => handleAmountWithInvoice(e.target.value)}
                     placeholder={form.contractSource === 'non_procurement_bond' ? '已默认带出保证金金额，可修改' : '填写本次付款金额'}
                     className="w-full h-9 px-3 border border-slate-300 rounded-lg text-sm font-semibold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
                   />
                 </div>
+                {/* 发票登记（仅付款类）：专票选税率自动算税额，普票税率禁用税额手填，付款金额与税额相邻 */}
+                {form.payCategory === 'payment' && (
+                  <>
+                    <Select
+                      label="是否增值税专用发票"
+                      value={form.invoiceIsVat == null ? '' : String(form.invoiceIsVat)}
+                      onChange={(e) => handleInvoiceVat(e.target.value)}
+                      disabled={isDetail}
+                      options={[
+                        { value: '', label: '请选择' },
+                        { value: 'true', label: '是（专票）' },
+                        { value: 'false', label: '否（普票）' },
+                      ]}
+                    />
+                    <Select
+                      label={form.invoiceIsVat === false ? '税率（%）— 普票不可选' : '税率（%）'}
+                      value={form.invoiceTaxRate == null ? '' : String(form.invoiceTaxRate)}
+                      onChange={(e) => handleInvoiceTaxRate(e.target.value)}
+                      disabled={isDetail || form.invoiceIsVat === false}
+                      options={[
+                        { value: '', label: form.invoiceIsVat === false ? '普票不选税率' : '请选择' },
+                        { value: '13', label: '13%' },
+                        { value: '9', label: '9%' },
+                        { value: '6', label: '6%' },
+                        { value: '3', label: '3%' },
+                        { value: '0', label: '0%' },
+                      ]}
+                    />
+                    <Input
+                      label="税额（元）"
+                      type="number"
+                      value={form.invoiceTaxAmount == null ? '' : String(form.invoiceTaxAmount)}
+                      onChange={(e) => update({ invoiceTaxAmount: e.target.value === '' ? undefined : Number(e.target.value) })}
+                      disabled={isDetail}
+                      placeholder={form.invoiceIsVat === false ? '普票税额请手动填写' : '专票选税率后按价税分离自动算出，可修改'}
+                    />
+                    {form.invoiceIsVat === false && (
+                      <div className="col-span-3 -mt-2 text-xs text-amber-600">普通发票：税率不可选，税额请按票面手动填写（不自动计算）。发票 PDF 与 XML 请保存后在操作项【影像】成对上传。</div>
+                    )}
+                  </>
+                )}
                 <Input label="收款户名（对方）" value={form.receiptAccountName || ''} onChange={(e) => update({ receiptAccountName: e.target.value || undefined })} disabled={isDetail} placeholder="对公户名，选合同后自动带出可改" />
                 <Input label="收款开户行" value={form.receiptBankName || ''} onChange={(e) => update({ receiptBankName: e.target.value || undefined })} disabled={isDetail} placeholder="对方开户行（含支行），自动带出可改" />
                 <Input label="收款银行账号" value={form.receiptBankAccountNo || ''} onChange={(e) => update({ receiptBankAccountNo: e.target.value || undefined })} disabled={isDetail} placeholder="对方对公账号，自动带出可改" />
@@ -677,7 +839,7 @@ export default function NonContractPaymentPage() {
                 <Input label="付款户名（我方出账）" value={form.payAccountName || ''} disabled placeholder="选择付款账户后自动带出" />
                 <Input label="付款开户行（我方）" value={form.payBankName || ''} disabled placeholder="选择付款账户后自动带出" />
                 <Input label="付款银行账号（我方出账）" value={form.payBankAccountNo || ''} disabled placeholder="选择付款账户后自动带出" />
-                <Input label="所属项目" value={form.projectName || ''} onChange={(e) => update({ projectName: e.target.value || undefined })} disabled={isDetail} placeholder="选合同后自动带出，可修改（选填）" />
+                <Input label="所属项目" value={form.projectName || ''} onChange={(e) => update({ projectName: e.target.value || undefined })} disabled={isDetail} placeholder="选合同后自动带出，无合同可手填（选填）" />
                 <div className="col-span-3">
                   <label className="block text-sm font-medium text-slate-700 mb-1">付款说明<span className="text-red-500">*</span></label>
                   <textarea
@@ -767,7 +929,7 @@ export default function NonContractPaymentPage() {
           <div className="space-y-4">
             <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 text-[13px] space-y-1">
               <div>申请编号：<b className="text-indigo-600">{approveModal.requestNo}</b></div>
-              <div>合同：{approveModal.contractName}</div>
+              <div>合同：{approveModal.contractName || '无合同（押金/付款类）'}</div>
               <div>供应商单位：{approveModal.counterpartyName}</div>
               <div>付款类型：{approveModal.payCategory === 'refund' ? '退款类' : '付款类'} · {approveModal.payType}</div>
               <div>本次付款金额：<b className="text-indigo-600">{fmt(approveModal.requestAmount)}</b></div>

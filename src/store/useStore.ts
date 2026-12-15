@@ -1761,8 +1761,20 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 43,
+      version: 44,
       migrate: (persistedState: any, version: number) => {
+        if (version < 44) {
+          // v43→v44：🆕 非合同付款申请选合同条件化（仅退还合同履约保证金需选合同）+ 付款类发票登记——
+          // 注入 2 条无合同演示单（押金退款 NHT-20261209-005 / 付款类保洁费带发票 NHT-20261211-006，按 id 幂等）；
+          // 合同四字段可选化对旧数据零影响（旧单全部挂合同），无需字段迁移
+          if (Array.isArray(persistedState.nonContractPayments)) {
+            const list = persistedState.nonContractPayments as any[];
+            [MOCK_NON_CONTRACT_PAYMENTS.find((r) => r.id === 'NCP-20261209-005'), MOCK_NON_CONTRACT_PAYMENTS.find((r) => r.id === 'NCP-20261211-006')]
+              .forEach((demo) => {
+                if (demo && !list.some((r) => r && r.id === demo.id)) list.push(JSON.parse(JSON.stringify(demo)));
+              });
+          }
+        }
         if (version < 43) {
           // v42→v43：🆕 财务付款填写口径调整——付款申请「支出部门 expenseDepartment」改名「经办部门 handlingDepartment」
           //（经办部门/经办人从所选合同带出可改）；「费用类型 expenseType」废止删除，旧单字段清理，禁止新旧混杂

@@ -2642,11 +2642,12 @@ export const NON_CONTRACT_PAYMENT_TYPES = ['服务费', '货款', '工程款', '
 export interface NonContractPayment {
   id: string;
   requestNo: string;                 // 申请编号（NHT 前缀）
-  contractSource: NonContractPaySource;
-  contractId: string;
-  contractNo: string;
-  contractName: string;
-  counterpartyName: string;          // 供应商单位
+  /** 合同来源：仅退款类型=「合同履约保证金」时必选合同带出；押金/通用押金退款与付款类不选合同（2026-12-15 选合同条件化） */
+  contractSource?: NonContractPaySource;
+  contractId?: string;
+  contractNo?: string;
+  contractName?: string;
+  counterpartyName?: string;         // 供应商单位（挂合同时从合同带出；无合同单保存时回填收款户名）
   contractAmount?: number;
   /** 🆕 所属项目：选合同后从合同 projectName 带出快照，合同无值可手填，可编辑，非必填 */
   projectName?: string;
@@ -2666,6 +2667,11 @@ export interface NonContractPayment {
   payBankName?: string;              // 付款开户行（我方）
   payBankAccountNo?: string;         // 付款银行账号（我方出账）
   description?: string;              // 付款说明
+  /** 🆕 发票登记三字段（仅付款类，2026-12-15 财务口径：专票选税率自动算税额可手改、普票税率禁用清空税额手填且金额变化不重算；
+   *  发票 PDF+XML 走操作项【影像】成对上传并汇入发票管理；退款类不涉及发票） */
+  invoiceIsVat?: boolean;
+  invoiceTaxRate?: number;
+  invoiceTaxAmount?: number;
   /** 🆕 附件（付款说明材料/票据影像/发票 PDF+XML，2026-12-15 影像项上线；票据类文件汇入发票管理） */
   attachments?: PaymentAttachment[];
   status: 'draft' | 'pending' | 'approved' | 'rejected';

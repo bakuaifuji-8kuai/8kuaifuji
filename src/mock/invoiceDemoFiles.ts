@@ -163,3 +163,67 @@ export const ATT_DEMO_BX001: PaymentAttachment[] = [
     },
   },
 ];
+
+// ================= NHT-20261209-005（通用押金退还，无合同）：押金收取收据影像 =================
+
+export const ATT_DEMO_NHT005: PaymentAttachment[] = [
+  {
+    type: 'invoice_image',
+    file: {
+      id: 'ATT-DEMO-INV-07', fileName: '押金收取收据影像_01.png',
+      filePath: 'data:image/png;base64,' + DEMO_PNG_BASE64,
+      fileSize: 70, fileType: 'image/png', uploadTime: '2026-12-09 15:10:00',
+    },
+  },
+];
+
+// ================= NHT-20261211-006（付款类·保洁费，无合同）：服务费专票 PDF+XML（6% 税额 883.02，价税合计 15600） =================
+
+const PDF_NHT006 = buildDemoPdf('E-Invoice (Special VAT) Demo', [
+  'E-Invoice No: 25301200001111222233',
+  'Issue Date: 2026-12-11',
+  'Type: Electronic Special VAT Invoice',
+  'Seller: Changsha Jieya Cleaning Service Co., Ltd.',
+  'Buyer: Changsha Intl Convention & Exhibition Center Co., Ltd.',
+  'Amount (Excl. Tax): CNY 14,716.98',
+  'Tax Rate: 6%',
+  'Tax Amount: CNY 883.02',
+  'Total (Incl. Tax): CNY 15,600.00',
+  'Ref: NHT-20261211-006 (Temp Cleaning Service Fee)',
+]);
+
+const XML_NHT006 = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<ElectronicInvoice xmlns="https://demo.example.com/einvoice">',
+  '  <InvoiceNo>25301200001111222233</InvoiceNo>',
+  '  <IssueDate>2026-12-11</IssueDate>',
+  '  <InvoiceType>数电票（增值税专用发票）</InvoiceType>',
+  '  <Seller><Name>长沙洁雅保洁服务有限公司</Name><TaxId>91430100MADEMO0004</TaxId></Seller>',
+  '  <Buyer><Name>长沙国际会展中心管理有限公司</Name><TaxId>91430100MADEMO0002</TaxId></Buyer>',
+  '  <AmountExcludingTax>14716.98</AmountExcludingTax>',
+  '  <TaxRate>0.06</TaxRate>',
+  '  <TaxAmount>883.02</TaxAmount>',
+  '  <TotalIncludingTax>15600.00</TotalIncludingTax>',
+  '  <Remark>展馆临时保洁服务费（NHT-20261211-006，无合同按次结算）</Remark>',
+  '</ElectronicInvoice>',
+].join('\n');
+
+/** 非合同付款申请 NHT-20261211-006（付款类·保洁费）：专票 PDF + XML 成对 */
+export const ATT_DEMO_NHT006: PaymentAttachment[] = [
+  {
+    type: 'invoice_pdf',
+    file: {
+      id: 'ATT-DEMO-INV-08', fileName: '数电票（专用发票）25301200001111222233.pdf',
+      filePath: 'data:application/pdf;base64,' + btoa(PDF_NHT006),
+      fileSize: PDF_NHT006.length, fileType: 'application/pdf', uploadTime: '2026-12-11 09:50:00',
+    },
+  },
+  {
+    type: 'invoice_xml',
+    file: {
+      id: 'ATT-DEMO-INV-09', fileName: '数电票（专用发票）25301200001111222233.xml',
+      filePath: 'data:text/xml;charset=utf-8,' + encodeURIComponent(XML_NHT006),
+      fileSize: xmlSize(XML_NHT006), fileType: 'text/xml', uploadTime: '2026-12-11 09:51:00',
+    },
+  },
+];
