@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-15 15:38 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-15 15:41 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-12-15",
     "entries": [
+      {
+        "type": "feat",
+        "scope": "采购需求",
+        "title": "借款申请与还款申请+费用报销借款冲抵（需求#20）",
+        "commit": "eb40ba8"
+      },
       {
         "type": "docs",
         "scope": "采购需求",
@@ -1080,7 +1086,7 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-15 15:38';
+export const AUTO_GENERATED_AT = '2026-12-15 15:41';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
