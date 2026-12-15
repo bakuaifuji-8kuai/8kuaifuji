@@ -87,6 +87,26 @@ export function getScopeMenu(scope: string): ScopeMenu {
 }
 
 export const CHANGELOG: ChangeDay[] = [
+  // ============ 2026-12-15 ============
+  {
+    date: '2026-12-15',
+    summary: '选合同弹框显示是否敞口 + 下线自办展付款申请菜单页面',
+    entries: [
+      {
+        type: 'feat', scope: '付款申请',
+        title: '选合同弹框显示「是否敞口」（合同付款申请 general 模式加敞口列）',
+        detail: '合同付款申请「选择合同」弹框在合同金额列后新增「敞口」列——敞口合同显示橙色「敞口」徽章、非敞口显示灰色「非敞口」徽章（与列表页/合同信息卡两态徽章同款设计语言），选合同时可直接识别该合同付款是否受合同总金额限制；弹框宽度 880→950px 容纳新列；非合同付款（保证金金额自动带出）弹框不涉及敞口概念不加列',
+        commit: '4caebfc',
+      },
+      {
+        type: 'refactor', scope: '付款申请',
+        title: '下线「自办展付款申请」菜单页面',
+        detail: '侧边栏菜单、/procurement/payment-request 路由与 PaymentRequestPage 页面整体移除（9 文件 -1268 行）；页面内嵌的旧版「+ 非合同付款」弹窗（早期引入、已被 12-12 独立非合同付款申请页取代的双轨遗留）随页面一并清理，独立页功能不受影响；演示单 PR-112801~803（代理分成付款 ×3）移除，HT-AG-DEMO1.paidAmount 258000→0、PR-CG-110.totalAppliedAmount 344000→86000 勾稽归零（支出台账已支付口径实时聚合自动归零）；persist v40 迁移：老用户 paymentRequests 删除 PR-1128xx 三条与 paymentKind=non_contract 旧双轨单；代理商档案/自办展与合办展合同保留（代理分成付款如需恢复由合同付款申请承接，PR-CG-110/112 即挂代理合同）；功能说明同步移除付款申请章节、代理商档案下游文案对齐',
+        commit: '603d5fa',
+      },
+    ],
+  },
+
   // ============ 2026-12-14 ============
   {
     date: '2026-12-14',

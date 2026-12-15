@@ -1,11 +1,34 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-14 16:29 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-15 09:35 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
+    "date": "2026-12-15",
+    "entries": [
+      {
+        "type": "refactor",
+        "scope": "构建",
+        "title": "下线自办展付款申请菜单页面（删除入口/路由/页面，演示单清理+persist v40+勾稽归零）",
+        "commit": "603d5fa"
+      },
+      {
+        "type": "feat",
+        "scope": "合同",
+        "title": "选合同弹框显示是否敞口（合同付款申请 general 模式加敞口列，两态徽章）",
+        "commit": "4caebfc"
+      }
+    ]
+  },
+  {
     "date": "2026-12-14",
     "entries": [
+      {
+        "type": "feat",
+        "scope": "合同",
+        "title": "合同付款/自办展付款申请新增发票登记（是否专票/税率/税额，价税分离）",
+        "commit": "5b296c3"
+      },
       {
         "type": "feat",
         "scope": "合同",
@@ -1012,21 +1035,32 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
         "commit": "339709a"
       }
     ]
+  },
+  {
+    "date": "2026-10-12",
+    "entries": [
+      {
+        "type": "fix",
+        "scope": "采购需求",
+        "title": "验收弹窗合同卡不显示 + 确认状态需求补 contractId",
+        "commit": "6b3833e"
+      },
+      {
+        "type": "feat",
+        "scope": "合同",
+        "title": "新增自办展与合办展合同入口，修复 ContractLedgerPage 合同类型统计",
+        "commit": "6ff5a74"
+      }
+    ]
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-14 16:29';
+export const AUTO_GENERATED_AT = '2026-12-15 09:35';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
-  "stale": true,
-  "count": 5,
-  "commits": [
-    "2026-12-14 对方收款信息区块仅资金流向=支出合同显示（三处合同表单）",
-    "2026-12-14 非合同付款退款/付款类型选择后不生效（选了被弹回默认值）",
-    "2026-12-14 弹框 Portal 化修复 fixed 定位降级导致的弹框错位（底部内容/按钮不可达）",
-    "2026-12-14 合同付款申请剩余可付始终显示计算值，敞口/非敞口标识移至合同信息卡",
-    "2026-12-14 收付款账户对公三要素改造（户名/开户行/银行账号）"
-  ],
-  "helpDate": "2026-12-12"
+  "stale": false,
+  "count": 0,
+  "commits": [],
+  "helpDate": "2026-12-15"
 };
