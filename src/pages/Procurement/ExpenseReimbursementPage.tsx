@@ -78,6 +78,7 @@ export default function ExpenseReimbursementPage() {
   const updateExpenseReimbursement = useStore((s) => s.updateExpenseReimbursement);
   const deleteExpenseReimbursement = useStore((s) => s.deleteExpenseReimbursement);
   const suppliers = useStore((s) => s.suppliers);
+  const paymentAccounts = useStore((s) => s.paymentAccounts);
   const currentUser = useStore((s) => s.currentUser);
 
   // ========== 顶部汇总 ==========
@@ -143,12 +144,14 @@ export default function ExpenseReimbursementPage() {
 
   const openAdd = () => {
     setEditing(null);
+    // 出账户名默认带出基本户，未设置基本户时退回公司名兜底
+    const primary = paymentAccounts.find((a) => a.isPrimary && (a.status || 'active') !== 'disabled');
     setForm({
       reimburseType: undefined,
       reimburseDate: new Date().toISOString().slice(0, 10),
       applicant: currentUser?.name || '测试用户',
       department: '',
-      company: REIMBURSE_COMPANY,
+      company: primary?.accountName || REIMBURSE_COMPANY,
       payeeKind: 'employee',
       payeeName: currentUser?.name || '测试用户',
       bankAccount: '', bankName: '', contactPhone: '',

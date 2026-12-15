@@ -22,7 +22,7 @@ import type {
   // 履约评估
   EvaluationTemplate, EvaluationRecord, EvaluationIndicator,
   // 🆕 代理商档案 + 付款申请
-  SupplierAgent, PaymentRequest,
+  SupplierAgent, PaymentRequest, IPaymentAccount,
   ExpenseReimbursement, NonContractPayment,
   // 合同提醒设置
   ContractReminderSettings,
@@ -51,6 +51,7 @@ import {
 } from '@/mock/biddingMockData';
 import { MOCK_EXPENSE_REIMBURSEMENTS } from '@/mock/expenseReimburseMock';
 import { MOCK_NON_CONTRACT_PAYMENTS } from '@/mock/nonContractPaymentMock';
+import { MOCK_PAYMENT_ACCOUNTS } from '@/mock/paymentAccountsMock';
 import {
   INSPECTION_DEMO_CONTRACTS,
   INSPECTION_DEMO_DEMANDS,
@@ -401,6 +402,13 @@ interface WarehouseState {
   addSupplierAgent: (agent: SupplierAgent) => void;
   updateSupplierAgent: (id: string, data: Partial<SupplierAgent>) => void;
   deleteSupplierAgent: (id: string) => void;
+
+  // 🆕 付款账户基本户管理（我方出账账户档案，付款申请付款三要素默认带出基本户）
+  paymentAccounts: IPaymentAccount[];
+  addPaymentAccount: (acc: IPaymentAccount) => void;
+  updatePaymentAccount: (id: string, data: Partial<IPaymentAccount>) => void;
+  deletePaymentAccount: (id: string) => void;
+  setPrimaryPaymentAccount: (id: string) => void;
 
   // 🆕 付款申请（按合同付款：自办展/合办展 + 代理合同）
   paymentRequests: PaymentRequest[];
@@ -1336,6 +1344,21 @@ export const useStore = create<WarehouseState>()(
     supplierAgents: state.supplierAgents.filter((a) => a.id !== id),
   })),
 
+  // 🆕 付款账户基本户管理（setPrimary 保证 isPrimary 全局唯一）
+  paymentAccounts: MOCK_PAYMENT_ACCOUNTS,
+  addPaymentAccount: (acc) => set((state) => ({
+    paymentAccounts: [...state.paymentAccounts, acc],
+  })),
+  updatePaymentAccount: (id, data) => set((state) => ({
+    paymentAccounts: state.paymentAccounts.map((a) => (a.id === id ? { ...a, ...data } : a)),
+  })),
+  deletePaymentAccount: (id) => set((state) => ({
+    paymentAccounts: state.paymentAccounts.filter((a) => a.id !== id),
+  })),
+  setPrimaryPaymentAccount: (id) => set((state) => ({
+    paymentAccounts: state.paymentAccounts.map((a) => ({ ...a, isPrimary: a.id === id })),
+  })),
+
   // 🆕 付款申请
   paymentRequests: MOCK_PAYMENT_REQUESTS,
 
@@ -1738,8 +1761,18 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 41,
+      version: 42,
       migrate: (persistedState: any, version: number) => {
+        if (version < 42) {
+          // v41→v42：🆕 付款账户基本户管理上线——演示账户按 id 排重替换 mock 最新版
+          //（基本户 PAYACC-001 三要素与付款申请演示单付款侧勾稽一致：长沙国际会展中心管理有限公司 / 工行会展支行 / 1901002109200000001）
+          persistedState.paymentAccounts = [
+            ...((persistedState.paymentAccounts as any[]) || []).filter(
+              (a: any) => !MOCK_PAYMENT_ACCOUNTS.some((m) => m.id === a.id),
+            ),
+            ...MOCK_PAYMENT_ACCOUNTS,
+          ];
+        }
         if (version < 41) {
           // v40→v41：🆕 需求新签合同超期预警上线——注入签约超期演示需求 DEMO2-DEM-17
           //（needContract='yes' 立项通过 2026-11-08，超 30 天阈值仍未签合同 → 预警中心触发「签约超期」；按 id 幂等合并，用户自建数据不受影响）

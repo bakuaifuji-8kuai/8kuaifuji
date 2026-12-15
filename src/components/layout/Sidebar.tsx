@@ -161,6 +161,7 @@ const menuItems: MenuItem[] = [
       { title: '作业项物资配置', path: '/basic/workorder-product-config' },
       { title: '服务分类', path: '/basic/service-category' },
       { title: '服务档案', path: '/basic/service-product' },
+      { title: '付款账户管理', path: '/basic/payment-account' },
       { title: '服务申请审批', path: '/basic/service-application' },
     ],
   },

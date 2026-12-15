@@ -776,7 +776,7 @@ export const PROCUREMENT_HELP: Record<string, HelpContent> = {
       { name: '付款申请编号', meaning: 'FK+YYYYMMDD+3位序号', logic: '自动生成', relation: '-' },
       { name: '累计付款金额', meaning: '该合同已审批通过的付款申请合计', logic: '与支出合同台账已支付口径一致；本单保存后自动累加', relation: '本次付款金额' },
       { name: '收款银行账号', meaning: '对方（供应商/单位）收款账号', logic: '优先从合同「对方收款信息」带出（合同新增时填写，非必填），合同未填则本单手填', relation: '合同对方收款信息' },
-      { name: '付款银行账号', meaning: '我方出账账号', logic: '本单手填', relation: '-' },
+      { name: '付款银行账号', meaning: '我方出账账号', logic: '新增时默认带出「付款账户管理」基本户三要素（户名/开户行/账号，可手改）；未设置基本户时户名兜底公司名', relation: '基础资料 > 付款账户管理' },
       { name: '付款说明材料', meaning: '付款依据的证明材料附件', logic: '合同付款条款扫描件、进度确认单、结算单等，最多 5 个，保存在浏览器本地', relation: '-' },
     ],
     related: {

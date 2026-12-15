@@ -22,7 +22,7 @@ import {
   NON_CONTRACT_PAYMENT_TYPES,
 } from '@/types';
 
-/** 我方出账户名（对公付款户名预填） */
+/** 我方出账户名兜底常量（未设置基本户时付款户名使用） */
 const OUR_COMPANY_NAME = '长沙国际会展中心管理有限公司';
 
 /**
@@ -34,7 +34,7 @@ const OUR_COMPANY_NAME = '长沙国际会展中心管理有限公司';
  *    · 非招采类：勾选「是否收取履约保证金」（performanceBond.isEnabled）且已填保证金金额
  * 2. 勾选非招采类合同后，保证金金额自动作为「本次付款金额」默认值（可修改）；招采类手工填写
  * 3. 付款类型两级：大类（退款类/付款类）→ 退款类型固定三选（合同履约保证金/押金/通用押金）或付款类型举例下拉
- * 4. 收付款银行账号：付款账号（我方出账，手输）+ 收款账号（对方，手输）
+ * 4. 收付款银行账号：付款账号（我方出账，默认带出付款账户管理基本户三要素，可手改）+ 收款账号（对方，从合同带出/手输）
  * 5. 审批流：草稿 → 提交待审批 → 通过/驳回（复用付款申请审批模式）；合同可重复申请，仅校验金额>0
  * 6. 独立数据底座（nonContractPayments），不混入现有付款申请表
  *
@@ -66,6 +66,7 @@ export default function NonContractPaymentPage() {
   const deleteNonContractPayment = useStore((s) => s.deleteNonContractPayment);
   const contractLedgers = useStore((s) => s.contractLedgers);
   const evaluationRecords = useStore((s) => s.evaluationRecords);
+  const paymentAccounts = useStore((s) => s.paymentAccounts);
   const currentUser = useStore((s) => s.currentUser);
 
   // ========== 可选合同：招采类（履约评价+评估合格）+ 非招采类（收取履约保证金）==========
@@ -180,32 +181,34 @@ export default function NonContractPaymentPage() {
     }
     const c = cand.contract;
     const isBond = cand.source === 'non_procurement_bond';
-    update({
-      contractSource: cand.source,
-      contractId: c.id,
-      contractNo: c.contractNo,
-      contractName: c.contractName,
-      counterpartyName: c.counterpartyName || '',
-      contractAmount: c.amount,
-      // 所属项目：从合同 projectName 带出（合同未填可手填）
-      projectName: (c as ContractLedger).projectName || '',
-      perfRecordDate: cand.perfDate,
-      bondAmount: c.performanceBond?.amount,
-      bondReceiveDate: c.performanceBond?.receiveDate,
-      payCategory: 'refund',
-      payType: '合同履约保证金',
-      // 非招采类：保证金金额默认填入付款金额
-      requestAmount: isBond ? c.performanceBond?.amount : undefined,
-      // 收款账户对公三要素：从合同「对方收款信息」带出（户名兜底取对方单位名；合同未填则本单手填）
-      receiptAccountName: c.payeeAccountName || c.counterpartyName || '',
-      receiptBankName: c.payeeBankName || '',
-      receiptBankAccountNo: c.payeeBankAccountNo || '',
-      // 付款账户对公三要素（我方出账，户名预填公司名）
-      payAccountName: OUR_COMPANY_NAME,
-      payBankName: '',
-      payBankAccountNo: '',
-      description: '',
-    });
+      // 付款账户对公三要素（我方出账，默认带出基本户；未设置基本户时户名兜底公司名）
+      const primary = paymentAccounts.find((a) => a.isPrimary && (a.status || 'active') !== 'disabled');
+      update({
+        contractSource: cand.source,
+        contractId: c.id,
+        contractNo: c.contractNo,
+        contractName: c.contractName,
+        counterpartyName: c.counterpartyName || '',
+        contractAmount: c.amount,
+        // 所属项目：从合同 projectName 带出（合同未填可手填）
+        projectName: (c as ContractLedger).projectName || '',
+        perfRecordDate: cand.perfDate,
+        bondAmount: c.performanceBond?.amount,
+        bondReceiveDate: c.performanceBond?.receiveDate,
+        payCategory: 'refund',
+        payType: '合同履约保证金',
+        // 非招采类：保证金金额默认填入付款金额
+        requestAmount: isBond ? c.performanceBond?.amount : undefined,
+        // 收款账户对公三要素：从合同「对方收款信息」带出（户名兜底取对方单位名；合同未填则本单手填）
+        receiptAccountName: c.payeeAccountName || c.counterpartyName || '',
+        receiptBankName: c.payeeBankName || '',
+        receiptBankAccountNo: c.payeeBankAccountNo || '',
+        // 付款账户对公三要素
+        payAccountName: primary?.accountName || OUR_COMPANY_NAME,
+        payBankName: primary?.bankName || '',
+        payBankAccountNo: primary?.bankAccountNo || '',
+        description: '',
+      });
   };
 
   // ========== 付款大类切换（重置二级类型） ==========

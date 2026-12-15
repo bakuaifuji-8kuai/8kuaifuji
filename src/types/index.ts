@@ -2760,6 +2760,25 @@ export const EVAL_REMINDER_KINDS: EvaluationType[] = [
   'contract_performance',
 ];
 
+// ==================== 🆕 付款账户基本户管理（基础资料） ====================
+
+/**
+ * 我方出账银行账户档案：付款申请（合同付款/非合同付款/费用报销）付款账户三要素的统一来源。
+ * 标记 isPrimary=true 的账户为「基本户」（全局唯一），新增付款申请默认带出（可手改）。
+ * 口径沿用 2026-12-14 拍板：不加联行号。
+ */
+export interface IPaymentAccount {
+  id: string;
+  alias?: string;                 // 账户别名（如：基本户 / 一般户-建行）
+  accountName: string;            // 付款户名（对公户名）
+  bankName: string;               // 付款开户行（含支行）
+  bankAccountNo: string;          // 付款银行账号
+  isPrimary?: boolean;            // 是否基本户（默认账户，全局唯一标记）
+  status?: 'active' | 'disabled'; // 状态：active=启用 / disabled=停用（停用账户不参与默认带出）
+  remark?: string;                // 备注
+  createTime?: string;            // 创建时间
+}
+
 // 采购订单状态
 export type ProcurementOrderStatus = 'draft' | 'pending' | 'approved' | 'sent' | 'completed' | 'cancelled';
 

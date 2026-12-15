@@ -47,7 +47,7 @@ import {
  */
 const EXPENSE_DEPARTMENTS = ['展览部', '市场部', '宣传部', '活动部', '行政部', '技术部', '工程部', '招商部', '采购部', '财务部'];
 
-/** 我方出账户名（对公付款户名预填） */
+/** 我方出账户名兜底常量（未设置基本户时付款户名使用） */
 const OUR_COMPANY_NAME = '长沙国际会展中心管理有限公司';
 
 const STATUS_BADGE: Record<PaymentRequestStatus, 'default' | 'warning' | 'success' | 'danger'> = {
@@ -65,6 +65,7 @@ export default function ContractPaymentRequestPage() {
   const updatePaymentRequest = useStore((s) => s.updatePaymentRequest);
   const deletePaymentRequest = useStore((s) => s.deletePaymentRequest);
   const contractLedgers = useStore((s) => s.contractLedgers);
+  const paymentAccounts = useStore((s) => s.paymentAccounts);
   const currentUser = useStore((s) => s.currentUser);
 
   // ========== 可付款合同：招采类 + 非招采类中资金流向为流出（支出）且状态=执行中 ==========
@@ -164,7 +165,15 @@ export default function ContractPaymentRequestPage() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ paymentKind: 'contract_general', requestAmount: undefined, payAccountName: OUR_COMPANY_NAME });
+    // 付款账户三要素默认带出基本户（启用状态），未设置基本户时退回公司名兜底
+    const primary = paymentAccounts.find((a) => a.isPrimary && (a.status || 'active') !== 'disabled');
+    setForm({
+      paymentKind: 'contract_general',
+      requestAmount: undefined,
+      payAccountName: primary?.accountName || OUR_COMPANY_NAME,
+      payBankName: primary?.bankName || '',
+      payBankAccountNo: primary?.bankAccountNo || '',
+    });
     setModalOpen(true);
   };
 
