@@ -938,3 +938,74 @@
 自检结果：
 - 已完成：拆解 4 项全部落地；基本户唯一性（setPrimary 全量重算）/基本户不可删/停用不参与带出拦截已实现；三处付款侧带出逻辑一致（启用态基本户 → 兜底公司名）；演示数据勾稽闭环（基本户三要素=付款演示单付款侧）；tsc/build 通过；三通道部署成功
 - 有遗漏：无
+
+---
+
+需求 #18：付款申请财务口径改造 + 财务付款管理菜单（发票管理/影像/普票手填/经办置顶）
+提出日期：2026-12-15
+状态：已完成
+
+需求原文：
+> 支出部门改为经办部门，增加经办人，放在页面上方。
+> 去掉费用类型
+> 普票时，税率则不能选。税额手填。
+> 付款金额与税额放在下面一起。
+> 这样的页面结构调整会更符合财务填写要求。
+> 所选的合同，需从归档中带出合同影像，便于查看。
+> 各个付款页面上的付款账户，要从基础信息中的付款账户管理中去选择。不可手输。页面上的交互要改下。
+> 合同付款，操作项增加【影像】，可上传多张，可通过OCR识别。这演示系统则不用实现OCR识别功能。上传的影像，可以在付款申请详情中查看的到。新增付款申请时，上传的附件地方，就要提示这里票据类的附件在操作项中点【影像】去上传。
+> （补充）如果附件是发票的话，需传2类dpf,xml。同时还要增加一个发票管理功能，专门用来记录所上传的发票，便于查看和下载。
+
+（附 2 张截图：新增付款申请弹框表单、合同付款申请列表页；"dpf"经确认为"PDF"笔误）
+
+规范化描述：
+- 功能背景：付款表单结构不符合财务填写习惯——经办信息不在顶部、普票税额仍自动重算、付款账户手输易错；票据类附件（发票）与普通付款材料混传，无统一台账查看/下载；选合同时看不到合同归档影像
+- 核心诉求：①合同付款表单按财务口径重排（经办部门+经办人置顶、付款金额与税额相邻）；②普票税率禁用、税额手填；③三处付款页付款账户从「付款账户管理」下拉选择不可手输；④选合同从归档带出合同影像；⑤操作项【影像】上传票据（多张、OCR 占位），详情可查看，附件区提示票据类走【影像】；⑥发票附件 PDF+XML 成对；⑦新增发票管理集中记录所上传发票（查看/下载）+ 财务付款管理一级菜单归拢付款域
+- 约束条件：OCR 演示系统不实现识别功能（按钮占位）；三个付款申请路由位置不动防断链；费用报销仅选户名；影像 ≤20 张；PDF+XML 为软校验（成对提示不强制拦截）；经办信息从合同带出可改
+
+需求拆解：
+1. [合同付款表单财务口径重排] — 功能改造 — P0 — 验收：经办部门/经办人置顶首行（选合同从合同带出可改）、费用类型删除、普票税率禁用清空税额手填且金额变化不重算、付款金额与税额相邻 ✅
+2. [付款账户三页下拉选择] — 功能改造 — P0 — 验收：三个付款页付款账户从「付款账户管理」下拉选择带出三要素，不可手输；费用报销仅选户名 ✅
+3. [选合同带出归档影像] — 功能新增 — P1 — 验收：选中合同后从「合同归档」（审批通过）带出归档影像，表单内点击查看 ✅
+4. [操作项【影像】+详情票据附件] — 功能新增 — P0 — 验收：三页操作项新增【影像】（按类别上传、≤20、OCR 占位），详情可查看票据附件，附件区 amber 提示票据类走【影像】 ✅
+5. [发票 PDF+XML 双传] — 功能新增 — P0 — 验收：影像弹窗支持发票 PDF/发票 XML/票据影像三类别，PDF 上传后提示成对传 XML，XML 行数量不一致 ⚠ 标记 ✅
+6. [发票管理页] — 功能新增 — P0 — 验收：文件级台账实时聚合三类付款单上传的发票 PDF/XML/影像，汇总+筛选+查看/下载 ✅
+7. [财务付款管理一级菜单] — 功能改造 — P0 — 验收：新一级菜单下挂发票管理/付款账户管理/三个付款申请；付款申请路由不动、付款账户迁 /finance/payment-account ✅
+
+方案对比与选型
+现状快照：已有——三个付款页（合同/非合同/费用报销）、付款账户基本户档案（12-15 上午 v42）、发票三字段登记（12-14 v39 仅要素）、合同归档影像、附件 Attachment 机制；不具备——附件类型区分（票据/材料）、影像上传入口、发票文件台账、财务付款管理菜单分组
+
+方案对比：
+- 方案 A：附件类型扩展+发票实时聚合。实现路径：PaymentAttachmentType 加 invoice_pdf/invoice_xml/invoice_image → 三页【影像】弹窗同款上传 → 发票管理页实时从三类单据 attachments 过滤聚合（无双写）。优点：一套存储不重复登记、演示单勾稽直接挂 attachments、改动集中。缺点：发票管理无独立增删（依赖上传源单据）
+- 方案 B：独立发票台账（新 store 表+双写）。实现路径：【影像】上传同时写 invoiceRegistry 表，发票管理读写独立台账。优点：台账独立可手工登记。缺点：双写易不一致、多一张表一套 CRUD、演示收益低
+推荐方案：方案 A，理由：与「一套数据一处存储」原则一致，聚合页只读查询即可满足"记录所上传的发票，便于查看和下载"
+最终选定：方案 A（用户 2026-12-15 确认；子选型三项同轮拍板：发票管理形态=财务付款管理一级菜单、发票范围=全部付款页、非合同/费用报销也加影像项）
+
+改动范围：src/types/index.ts、src/store/useStore.ts、src/components/layout/Sidebar.tsx、src/App.tsx、src/pages/Finance/InvoiceManagementPage.tsx（新增）、src/pages/Procurement/ContractPaymentRequestPage.tsx、src/pages/Procurement/NonContractPaymentPage.tsx、src/pages/Procurement/ExpenseReimbursementPage.tsx、src/mock/invoiceDemoFiles.ts（新增）、src/mock/biddingMockData.ts、src/mock/nonContractPaymentMock.ts、src/mock/expenseReimburseMock.ts、src/constants/procurementHelp.ts、src/constants/changelog.ts
+不做什么：不实现 OCR 识别（演示占位 alert）；不做发票登记/核销流转（发票管理页为只读聚合台账）；不改三个付款申请路由位置；不改 12-14 发票三字段登记逻辑（普票口径在其上叠加）；不动其他域页面
+
+执行记录：
+- 2026-12-15：Step1 规范化+3 轮澄清（PDF 理解/经办带出/报销仅户名/影像上限/双传/菜单形态/文件级记录/汇入范围）→ Step2 拆解 7 项确认 → Step3 方案 A 拍板，进入编码
+- 2026-12-15：编码完成（commit 18c2e4c 功能 + 1f90fed changelog 回填，15 文件，persist v43），tsc 0 错误，build 通过
+- 2026-12-15：三通道部署完成（main 直连经本地代理推送 / gh-pages 654f997 临时 index 重建树 / COS 140/140 index.html no-cache+inline）
+
+改动清单：
+- src/types/index.ts — 修改 — PaymentAttachmentType 扩展四类型+PAYMENT_ATTACHMENT_TYPE_LABELS；PaymentRequest 删 expenseDepartment/expenseType 加 handlingDepartment/handler；NonContractPayment 加 attachments
+- src/store/useStore.ts — 修改 — persist v42→43 迁移（expenseDepartment→handlingDepartment、删 expenseType）
+- src/components/layout/Sidebar.tsx — 修改 — 新增「财务付款管理」一级菜单（Wallet，5 子项）；招采区三行付款菜单与基础资料付款账户管理行删除
+- src/App.tsx — 修改 — 新增 finance/invoice-management 路由；basic/payment-account 迁 finance/payment-account
+- src/pages/Finance/InvoiceManagementPage.tsx — 新增 — 发票管理页（汇总 4 卡+关键词/格式类型/来源页面/日期区间筛选+查看/下载+功能说明）
+- src/pages/Procurement/ContractPaymentRequestPage.tsx — 修改 — 表单重排（经办置顶/付款账户下拉/普票口径/金额税额相邻）；选合同带出经办快照与归档影像；操作列【影像】+影像弹窗（三类别/≤20/OCR 占位/成对提示）；搜索与列表列改经办部门；附件区提示与只读票据行
+- src/pages/Procurement/NonContractPaymentPage.tsx — 修改 — 付款三要素改下拉选择+只读；操作项【影像】+影像弹窗；详情票据附件区块
+- src/pages/Procurement/ExpenseReimbursementPage.tsx — 修改 — 出账户名改按付款账户选择（仅户名）；操作项【影像】+影像弹窗；附件区拆分报销附件（≤10）/票据附件（≤20）
+- src/mock/invoiceDemoFiles.ts — 新增 — 演示发票文件（运行时生成最小合规 PDF+数电票 XML+1x1 PNG，data: URI 永久有效）
+- src/mock/biddingMockData.ts — 修改 — 12 条演示单 expenseDepartment/expenseType→handlingDepartment/handler；PR-CG-101 挂专票 PDF+XML+影像（与 6% 税额 6792.45 勾稽）
+- src/mock/nonContractPaymentMock.ts — 修改 — NHT-20261210-001 挂保证金退还收据影像
+- src/mock/expenseReimburseMock.ts — 修改 — BX-20261210-001 挂差旅住宿专票 PDF+XML（HO-01 2280/129.06 勾稽）
+- src/constants/procurementHelp.ts — 修改 — contractPaymentRequest 章节全量重写（经办/账户选择/发票口径/影像操作/合同影像/上下游）
+- src/constants/changelog.ts — 修改 — 12-15 追加两条（财务付款管理菜单+发票管理、付款财务口径改造）+SCOPE_MENU_MAP/MENU_L1_ORDER 登记财务付款管理
+- docs/requirements.md — 追加 — 本需求章节
+
+自检结果：
+- 已完成：拆解 7 项全部落地；演示发票勾稽闭环（FK-20261205-101 专票 6% 税额 6792.45 ↔ PDF/XML 要素一致；BX 住宿 HO-01 2280/129.06 一致）；发票管理聚合经 mock 链路核验（三类单据 attachments 过滤）；tsc/build 通过；三通道部署成功
+- 有遗漏：无
