@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import Card from '@/components/common/Card';
+import FeatureHelpButton from '@/components/common/FeatureHelpButton';
+import { PROCUREMENT_HELP } from '@/constants/procurementHelp';
 import { PrimaryButton, DefaultButton, TextButton } from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
 import Modal from '@/components/common/Modal';
@@ -24,7 +26,7 @@ import type { IRepaymentRequest, LoanStatus, Attachment, ILoanRequest } from '@/
  * ⚠️ 本为 COS 静态演示原型：数据保存在浏览器 localStorage，仅同浏览器同源演示。
  */
 
-const EXPENSE_DEPARTMENTS = ['展览部', '市场部', '宣传部', '活动部', '行政部', '技术部', '工程部', '招商部', '采购部', '财务部', '销售运营部', '会议餐饮部', '保洁绿化部'];
+const EXPENSE_DEPARTMENTS = ['展览部', '市场部', '宣传部', '活动部', '行政部', '技术部', '工程部', '招商部', '采购部', '财务部', '销售运营部', '会议餐饮部', '保洁绿化部', '综合管理部'];
 
 const STATUS_BADGE: Record<LoanStatus, 'default' | 'warning' | 'success' | 'danger'> = {
   draft: 'default',
@@ -369,6 +371,7 @@ export default function RepaymentRequestPage() {
         <div className="flex items-center justify-between mb-3">
           <div className="text-sm text-slate-500 flex items-center gap-2">
             <span>共 {filteredData.length} 笔还款（必须关联未还清借款单，审批通过时核销借款）</span>
+            <FeatureHelpButton content={PROCUREMENT_HELP.repaymentRequest} />
           </div>
           <PrimaryButton onClick={openAdd}>+ 还款申请</PrimaryButton>
         </div>

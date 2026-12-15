@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import Card from '@/components/common/Card';
+import FeatureHelpButton from '@/components/common/FeatureHelpButton';
+import { PROCUREMENT_HELP } from '@/constants/procurementHelp';
 import { PrimaryButton, DefaultButton, TextButton } from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
 import Modal from '@/components/common/Modal';
@@ -46,7 +48,7 @@ import {
  */
 
 const REIMBURSE_COMPANY = '长沙国际会展中心管理有限公司';
-const EXPENSE_DEPARTMENTS = ['展览部', '市场部', '宣传部', '活动部', '行政部', '技术部', '工程部', '招商部', '采购部', '财务部', '销售运营部', '会议餐饮部', '保洁绿化部', '销售运营部'];
+const EXPENSE_DEPARTMENTS = ['展览部', '市场部', '宣传部', '活动部', '行政部', '技术部', '工程部', '招商部', '采购部', '财务部', '销售运营部', '会议餐饮部', '保洁绿化部', '综合管理部'];
 const VEHICLES = ['飞机', '高铁', '火车', '汽车', '轮船', '其他'];
 
 /** 报销类型徽章样式（彩色区分） */
@@ -155,7 +157,7 @@ export default function ExpenseReimbursementPage() {
       reimburseType: undefined,
       reimburseDate: new Date().toISOString().slice(0, 10),
       applicant: currentUser?.name || '测试用户',
-      department: '',
+      department: currentUser?.department || '',
       company: primary?.accountName || REIMBURSE_COMPANY,
       payeeKind: 'employee',
       payeeName: currentUser?.name || '测试用户',
@@ -611,6 +613,7 @@ export default function ExpenseReimbursementPage() {
         <div className="flex items-center justify-between mb-3">
           <div className="text-sm text-slate-500 flex items-center gap-2">
             <span>共 {filteredData.length} 笔报销单（按模板出具明细：差旅费/业务招待费/办公费/后勤费；审批通过后标记付款）</span>
+            <FeatureHelpButton content={PROCUREMENT_HELP.expenseReimbursement} />
           </div>
           <PrimaryButton onClick={openAdd}>+ 新增费用报销</PrimaryButton>
         </div>

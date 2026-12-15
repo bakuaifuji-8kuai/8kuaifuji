@@ -46,7 +46,7 @@ import {
  *
  * ⚠️ 本为 COS 静态演示原型：数据保存在浏览器 localStorage，仅同浏览器同源演示。
  */
-const EXPENSE_DEPARTMENTS = ['展览部', '市场部', '宣传部', '活动部', '行政部', '技术部', '工程部', '招商部', '采购部', '财务部'];
+const EXPENSE_DEPARTMENTS = ['展览部', '市场部', '宣传部', '活动部', '行政部', '技术部', '工程部', '招商部', '采购部', '财务部', '销售运营部', '会议餐饮部', '保洁绿化部', '综合管理部'];
 
 /** 我方出账户名兜底常量（未设置基本户时付款户名使用） */
 const OUR_COMPANY_NAME = '长沙国际会展中心管理有限公司';
@@ -172,6 +172,9 @@ export default function ContractPaymentRequestPage() {
     setForm({
       paymentKind: 'contract_general',
       requestAmount: undefined,
+      // 经办部门/经办人默认取当前登录账户（选合同后仍由合同快照带出覆盖，可改）
+      handlingDepartment: currentUser?.department || '',
+      handler: currentUser?.name || '',
       payAccountName: primary?.accountName || OUR_COMPANY_NAME,
       payBankName: primary?.bankName || '',
       payBankAccountNo: primary?.bankAccountNo || '',

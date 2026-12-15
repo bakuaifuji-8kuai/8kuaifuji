@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import Card from '@/components/common/Card';
+import FeatureHelpButton from '@/components/common/FeatureHelpButton';
+import { PROCUREMENT_HELP } from '@/constants/procurementHelp';
 import { PrimaryButton, DefaultButton, TextButton } from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
 import Modal from '@/components/common/Modal';
@@ -589,6 +591,7 @@ export default function NonContractPaymentPage() {
         <div className="flex items-center justify-between mb-3">
           <div className="text-sm text-slate-500 flex items-center gap-2">
             <span>仅「退还合同履约保证金」需选合同（招采履约评价合格 / 非招采收取履约保证金）；押金/付款类无需选合同，付款类可登记发票</span>
+            <FeatureHelpButton content={PROCUREMENT_HELP.nonContractPayment} />
           </div>
           <PrimaryButton onClick={openAdd}>+ 非合同付款申请</PrimaryButton>
         </div>
