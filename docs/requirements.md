@@ -832,3 +832,51 @@
 自检结果：
 - 已完成：拆解 4 项全部落地；税率勾稽抽验通过（29493÷1.13×0.13=3393.00、142572÷1.09×0.09=11772.00）；grep 复核 invoiceIsVat 仅出现在 types/两页/mock 4 个文件，非合同付款弹窗与费用报销零改动；tsc/build 通过；三通道部署成功
 - 有遗漏：无
+
+---
+
+需求 #16：需求新签合同超期预警（预警中心第 7 种类型「签约超期」）
+提出日期：2026-12-15
+状态：已完成
+
+需求原文：
+> 需要增加一个提醒设置，就是需求确定要新签合同的，可设置，多少天后还未签合同，需要提醒。给我方案。（附「全局预警提醒设置」弹框截图：合同类预警 3 种/合同考核类预警配置 5 种/全局预警扩展 3 种）
+
+规范化描述：
+- 功能背景：需求立项审批通过且确定要新签合同（needContract='yes'）后需走招采流程完成签约；系统对"需求批下来了却迟迟没签合同"无提醒，管理风险不可见
+- 核心诉求：全局预警提醒设置新增配置——立项通过后 N 天仍未签合同的需求，在企业预警中心产生「签约超期」提醒
+- 约束条件：复用现有预警中心架构与设置弹框（不新建页面）；仅覆盖 needContract='yes' 需求（no_link 挂账/no_none 不签不涉及）；已签合同的需求不再提醒
+
+需求拆解：
+1. [预警类型新增] — 功能新增 — P0 — 验收：预警中心出现「签约超期」条目（立项通过 N 天未签约），可跳转需求台账 ✅
+2. [设置项新增] — 功能新增 — P0 — 验收：设置弹框新增「需求类预警」分组与超期天数（默认 30 天），保存即时生效 ✅
+3. [已签判定] — 优化 — P1 — 验收：存在 demandId 关联且未终止合同的需求不再产生预警 ✅
+
+方案对比与选型
+现状快照：已有——企业预警中心 6 种预警类型统一计算/展示/跳转、全局预警提醒设置弹框（contractReminderSettings 持久化 + ?? 默认值兜底）、needContract 三选一与 confirmApproveTime 立项链路、ContractLedger.demandId 关联；不具备——需求签约时长预警、需求类预警分组、已签判定
+
+方案对比：
+- 方案 A：预警中心新增预警类型。实现路径：types 加 demandContractDays → AlertType/TYPE_META/allAlerts 计算块 → 设置弹框加分组。优点：完全复用现有预警架构、改动集中 2 文件、与其他 6 种预警体验一致。缺点：提醒仅在预警中心可见
+- 方案 B：需求台账列表加「签约倒计时」列。优点：需求视角直接可见。缺点：无集中提醒、无阈值配置、口径两处维护
+- 方案 C：A+B 组合。优点：覆盖最全。缺点：改动面最大
+推荐方案：方案 A，理由：用户原话"增加一个提醒设置"，预警中心即系统统一提醒出口
+最终选定：方案 A（用户 2026-12-15 确认；同时拍板两项口径——计时起点=立项审批通过时间 confirmApproveTime、已签口径=合同存在即算已签含草稿/审批中）
+
+改动范围：src/types/index.ts、src/pages/Procurement/ProcurementAlertDashboard.tsx、src/mock/procurementDemoSupplement.ts、src/store/useStore.ts、src/constants/procurementHelp.ts
+不做什么：不新建提醒模块/页面；不动需求-合同业务链路；不做站内消息推送（COS 静态演示原型，预警中心即提醒出口）；不动其他 6 种预警逻辑
+
+执行记录：
+- 2026-12-15：方案 A/B/C 输出，用户确认方案 A + 两项口径（立项通过起算/合同存在即算），进入编码
+- 2026-12-15：编码完成（commit c68037f 功能 + 22eca89 changelog），tsc 0 错误，build 通过，三通道部署完成（main 22eca89 直连 / gh-pages e5d52b4 / COS 140 文件）
+
+改动清单：
+- src/types/index.ts — 修改 — ContractReminderSettings 加 demandContractDays 可选字段（??30 兜底，老缓存无需迁移）+ DEFAULT 30
+- src/pages/Procurement/ProcurementAlertDashboard.tsx — 修改 — 第 7 种预警类型 demand_contract_overdue：AlertType/TYPE_META/allAlerts 第 7 计算块/Tab 计数/设置弹框「需求类预警（1 种）」分组
+- src/mock/procurementDemoSupplement.ts — 新增 — 演示需求 DEMO2-DEM-17（立项通过 2026-11-08，37 天未签约命中预警；需求单为源头单据无下游）
+- src/store/useStore.ts — 修改 — persist v40→v41（DEM-17 按 id 幂等注入老用户）
+- src/constants/procurementHelp.ts — 修改 — 预警中心帮助 6 种→7 种口径同步
+- docs/requirements.md — 追加 — 本需求章节
+
+自检结果：
+- 已完成：拆解 3 项全部落地；演示命中验证（DEM-17 elapsed=37 天 ≥30 → warning）；现有 5 条 confirm_approved 演示需求均挂合同不误报；tsc/build 通过；三通道部署成功
+- 有遗漏：无
