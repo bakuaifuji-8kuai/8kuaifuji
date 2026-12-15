@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-15 14:11 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-15 14:12 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-12-15",
     "entries": [
+      {
+        "type": "feat",
+        "scope": "采购需求",
+        "title": "财务付款管理菜单与付款申请财务口径改造（需求#18）",
+        "commit": "18c2e4c"
+      },
       {
         "type": "docs",
         "scope": "采购需求",
@@ -1056,7 +1062,7 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-15 14:11';
+export const AUTO_GENERATED_AT = '2026-12-15 14:12';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
