@@ -227,3 +227,60 @@ export const ATT_DEMO_NHT006: PaymentAttachment[] = [
     },
   },
 ];
+
+// ================= 发票管理直传演示（不挂付款单的自有发票登记）：广告策划费专票 PDF+XML（6% 税额 283.02，价税合计 5000） =================
+
+const PDF_MANUAL_01 = buildDemoPdf('E-Invoice (Special VAT) Demo', [
+  'E-Invoice No: 25301100005555666677',
+  'Issue Date: 2026-12-13',
+  'Type: Electronic Special VAT Invoice',
+  'Seller: Changsha Xingtu Advertising Planning Co., Ltd.',
+  'Buyer: Changsha Intl Convention & Exhibition Center Co., Ltd.',
+  'Amount (Excl. Tax): CNY 4,716.98',
+  'Tax Rate: 6%',
+  'Tax Amount: CNY 283.02',
+  'Total (Incl. Tax): CNY 5,000.00',
+  'Ref: Invoice Management Manual Upload (Ad Planning Service Fee)',
+]);
+
+const XML_MANUAL_01 = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<ElectronicInvoice xmlns="https://demo.example.com/einvoice">',
+  '  <InvoiceNo>25301100005555666677</InvoiceNo>',
+  '  <IssueDate>2026-12-13</IssueDate>',
+  '  <InvoiceType>数电票（增值税专用发票）</InvoiceType>',
+  '  <Seller><Name>长沙星图广告策划有限公司</Name><TaxId>91430100MADEMO0005</TaxId></Seller>',
+  '  <Buyer><Name>长沙国际会展中心管理有限公司</Name><TaxId>91430100MADEMO0002</TaxId></Buyer>',
+  '  <AmountExcludingTax>4716.98</AmountExcludingTax>',
+  '  <TaxRate>0.06</TaxRate>',
+  '  <TaxAmount>283.02</TaxAmount>',
+  '  <TotalIncludingTax>5000.00</TotalIncludingTax>',
+  '  <Remark>广告策划服务费（发票管理直传登记，暂未关联付款单）</Remark>',
+  '</ElectronicInvoice>',
+].join('\n');
+
+/** 发票管理直传演示：广告策划费专票 PDF + XML 成对（要素与文件勾稽一致） */
+export const MANUAL_INVOICE_DEMO_FILES = {
+  pdf: {
+    kind: 'invoice_pdf' as const,
+    file: {
+      id: 'ATT-DEMO-INV-10', fileName: '数电票（专用发票）25301100005555666677.pdf',
+      filePath: 'data:application/pdf;base64,' + btoa(PDF_MANUAL_01),
+      fileSize: PDF_MANUAL_01.length, fileType: 'application/pdf', uploadTime: '2026-12-13 16:00:00',
+    },
+    invoiceNo: '25301100005555666677', issueDate: '2026-12-13', sellerName: '长沙星图广告策划有限公司',
+    amount: 5000, taxAmount: 283.02,
+    remark: '广告策划服务费专票直传登记（暂未关联付款单，待付款时勾选）',
+  },
+  xml: {
+    kind: 'invoice_xml' as const,
+    file: {
+      id: 'ATT-DEMO-INV-11', fileName: '数电票（专用发票）25301100005555666677.xml',
+      filePath: 'data:text/xml;charset=utf-8,' + encodeURIComponent(XML_MANUAL_01),
+      fileSize: xmlSize(XML_MANUAL_01), fileType: 'text/xml', uploadTime: '2026-12-13 16:01:00',
+    },
+    invoiceNo: '25301100005555666677', issueDate: '2026-12-13', sellerName: '长沙星图广告策划有限公司',
+    amount: 5000, taxAmount: 283.02,
+    remark: '广告策划服务费专票直传登记（暂未关联付款单，待付款时勾选）',
+  },
+};

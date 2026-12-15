@@ -2460,6 +2460,26 @@ export interface PaymentAttachment {
 }
 
 /**
+ * 直传发票登记（财务付款管理 > 发票管理，2026-12-15 新增）
+ * 不挂付款单的自有发票登记（纸质发票扫描件/进项发票等）：独立底座 manualInvoices，
+ * 与付款单【影像】汇入的发票在发票管理页合并展示；直传发票可删除，付款单汇入的不可删（去源头管理）。
+ * 要素（发票号码/开票日期/销方单位/金额/税额/备注）均选填，仅用于检索与展示。
+ */
+export interface IManualInvoice {
+  id: string;
+  kind: Exclude<PaymentAttachmentType, 'payment_material'>; // 发票 PDF / 发票 XML / 票据影像
+  file: Attachment;
+  invoiceNo?: string;                // 发票号码
+  issueDate?: string;                // 开票日期
+  sellerName?: string;               // 销方单位
+  amount?: number;                   // 金额（元，含税）
+  taxAmount?: number;                // 税额（元）
+  remark?: string;                   // 备注
+  uploader?: string;                 // 上传人
+  uploadTime: string;                // 上传时间
+}
+
+/**
  * 付款申请（按合同付款）
  * 范围限定：自办展/合办展合同 + 形成方式=代理合同（收款方=代理商）
  * 对方单位信息与收款账户从代理商档案自动带出并留存快照（档案后续修改不影响已提交申请）

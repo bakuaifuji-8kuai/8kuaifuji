@@ -23,7 +23,7 @@ import type {
   EvaluationTemplate, EvaluationRecord, EvaluationIndicator,
   // 🆕 代理商档案 + 付款申请
   SupplierAgent, PaymentRequest, IPaymentAccount,
-  ExpenseReimbursement, NonContractPayment, ILoanRequest, IRepaymentRequest,
+  ExpenseReimbursement, NonContractPayment, ILoanRequest, IRepaymentRequest, IManualInvoice,
   // 合同提醒设置
   ContractReminderSettings,
   // 非工程类-服务独立类型（B 方案）
@@ -52,6 +52,7 @@ import {
 import { MOCK_EXPENSE_REIMBURSEMENTS } from '@/mock/expenseReimburseMock';
 import { MOCK_LOAN_REQUESTS } from '@/mock/loanMock';
 import { MOCK_REPAYMENT_REQUESTS } from '@/mock/repaymentMock';
+import { MOCK_MANUAL_INVOICES } from '@/mock/manualInvoiceMock';
 import { MOCK_NON_CONTRACT_PAYMENTS } from '@/mock/nonContractPaymentMock';
 import { MOCK_PAYMENT_ACCOUNTS } from '@/mock/paymentAccountsMock';
 import {
@@ -442,6 +443,12 @@ interface WarehouseState {
   addRepaymentRequest: (r: IRepaymentRequest) => void;
   updateRepaymentRequest: (id: string, data: Partial<IRepaymentRequest>) => void;
   deleteRepaymentRequest: (id: string) => void;
+
+  // 🆕 发票管理直传登记（不挂付款单的自有发票；与付款单【影像】汇入的发票在发票管理页合并展示）
+  manualInvoices: IManualInvoice[];
+  addManualInvoice: (r: IManualInvoice) => void;
+  updateManualInvoice: (id: string, data: Partial<IManualInvoice>) => void;
+  deleteManualInvoice: (id: string) => void;
 
   // 合同归档记录（跨台账/归档板块共享）
   contractArchives: ContractArchive[];
@@ -1386,6 +1393,9 @@ export const useStore = create<WarehouseState>()(
   loanRequests: MOCK_LOAN_REQUESTS,
   repaymentRequests: MOCK_REPAYMENT_REQUESTS,
 
+  // 🆕 发票管理直传登记
+  manualInvoices: MOCK_MANUAL_INVOICES,
+
   setPaymentRequests: (data) => set({ paymentRequests: data }),
   addPaymentRequest: (req) => set((state) => ({
     paymentRequests: [...state.paymentRequests, req],
@@ -1439,6 +1449,17 @@ export const useStore = create<WarehouseState>()(
   })),
   deleteRepaymentRequest: (id) => set((state) => ({
     repaymentRequests: state.repaymentRequests.filter((r) => r.id !== id),
+  })),
+
+  // 🆕 发票管理直传登记
+  addManualInvoice: (r) => set((state) => ({
+    manualInvoices: [...state.manualInvoices, r],
+  })),
+  updateManualInvoice: (id, data) => set((state) => ({
+    manualInvoices: state.manualInvoices.map((r) => (r.id === id ? { ...r, ...data } : r)),
+  })),
+  deleteManualInvoice: (id) => set((state) => ({
+    manualInvoices: state.manualInvoices.filter((r) => r.id !== id),
   })),
   // contractNature 过滤快捷方法（每次调用从 state.contractLedgers 实时 filter）
   // 注意：必须用 creator 注入的 get()，不能引用 useStore.getState()——persist 默认 merge 在
@@ -1802,8 +1823,13 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 45,
+      version: 46,
       migrate: (persistedState: any, version: number) => {
+        if (version < 46) {
+          // v45→v46：🆕 发票管理直传登记上线——直传演示发票全量注入（模块首版）：
+          // MI-01/02 广告策划费专票 PDF+XML 成对（发票号码 25301100005555666677，价税合计 5000/税额 283.02，不挂付款单）
+          persistedState.manualInvoices = JSON.parse(JSON.stringify(MOCK_MANUAL_INVOICES));
+        }
         if (version < 45) {
           // v44→v45：🆕 借款申请/还款申请模块上线（JK/HK 单号）——借款/还款演示单全量注入（模块首版无用户数据），
           // 报销冲抵演示单 BX-20261212-006 按 id 排重替换；核销构成：
