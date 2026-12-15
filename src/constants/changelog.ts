@@ -104,6 +104,12 @@ export const CHANGELOG: ChangeDay[] = [
         detail: '侧边栏菜单、/procurement/payment-request 路由与 PaymentRequestPage 页面整体移除（9 文件 -1268 行）；页面内嵌的旧版「+ 非合同付款」弹窗（早期引入、已被 12-12 独立非合同付款申请页取代的双轨遗留）随页面一并清理，独立页功能不受影响；演示单 PR-112801~803（代理分成付款 ×3）移除，HT-AG-DEMO1.paidAmount 258000→0、PR-CG-110.totalAppliedAmount 344000→86000 勾稽归零（支出台账已支付口径实时聚合自动归零）；persist v40 迁移：老用户 paymentRequests 删除 PR-1128xx 三条与 paymentKind=non_contract 旧双轨单；代理商档案/自办展与合办展合同保留（代理分成付款如需恢复由合同付款申请承接，PR-CG-110/112 即挂代理合同）；功能说明同步移除付款申请章节、代理商档案下游文案对齐',
         commit: '603d5fa',
       },
+      {
+        type: 'feat', scope: '采购需求',
+        title: '需求新签合同超期预警：立项通过 N 天仍未签合同自动提醒（预警中心第 7 种类型）',
+        detail: '确定要新签合同（needContract=yes）且立项审批通过的需求，距立项通过时间 ≥N 天（默认 30 天，全局预警提醒设置新增「需求类预警」分组可配）仍未签订合同 → 预警中心产生「签约超期」预警（≥N 天警告、≥2N 天紧急，可跳转需求台账）；口径（用户确认）——计时起点=立项审批通过时间 confirmApproveTime，合同存在即算已签（demandId 关联且未终止，含草稿/审批中）；挂账（no_link）与不签合同（no_none）需求不涉及；新增演示需求 DEMO2-DEM-17（立项通过 37 天仍未签约，预警中心可直接看到效果）+ persist v41 注入；预警中心帮助文案同步 7 种类型',
+        commit: 'c68037f',
+      },
     ],
   },
 
