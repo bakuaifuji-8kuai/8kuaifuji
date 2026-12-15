@@ -122,10 +122,29 @@ const ER_TRAVEL_05: ExpenseReimbursement = {
   createTime: '2026-11-28 17:40:00',
 };
 
+// 链路：办公费报销单 BX-20261212-006（差旅尾差 2,000，审批通过时全额冲抵借款 JK-20261201-001，实付 0）
+const ER_OFF_06: ExpenseReimbursement = {
+  id: 'ER-20261212-006', reimburseNo: 'BX-20261212-006',
+  reimburseType: 'office', reimburseDate: '2026-12-12',
+  applicant: '张一', department: '行政部', company: '长沙国际会展中心管理有限公司',
+  payeeKind: 'employee', payeeName: '张一',
+  bankAccount: '621446787236912843', bankName: '长沙银行股份有限公司广电支行', contactPhone: '13580478000',
+  reason: '北京差旅实际支出低于预借备用金，尾差经领导确认转办公费报销并全额冲抵借款',
+  generalItems: [ge('GE-61', '其他', false, 0, 2000, '差旅实际支出与预借备用金尾差，全额冲抵借款 JK-20261201-001')],
+  totalAmount: 2000,
+  // 🆕 借款冲抵：报销合计 2,000 全额优先冲抵 JK-20261201-001 剩余未还款（当时余额 5,000），实付 0
+  offsetLoanIds: ['L-01'], offsetAmount: 2000,
+  attachments: [], remark: '报销金额全额冲抵借款 JK-20261201-001（无实付打款），财务核销。',
+  status: 'approved', payStatus: 'paid', payTime: '2026-12-12 16:30:00', payer: '财务主管-钱（借款冲抵，无实付）',
+  approver: '财务主管-钱', approveTime: '2026-12-12 16:30:00', approveRemark: '同意，冲抵借款 JK-20261201-001。',
+  createTime: '2026-12-12 15:00:00',
+};
+
 export const MOCK_EXPENSE_REIMBURSEMENTS: ExpenseReimbursement[] = [
   ER_TRAVEL_01,
   ER_HOSP_02,
   ER_OFF_03,
   ER_LOG_04,
   ER_TRAVEL_05,
+  ER_OFF_06,
 ];

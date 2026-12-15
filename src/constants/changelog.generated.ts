@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-15 15:06 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-15 15:38 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-12-15",
     "entries": [
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "需求 #19 落盘（非合同付款选合同条件化+付款类发票登记）",
+        "commit": "d207867"
+      },
       {
         "type": "feat",
         "scope": "采购需求",
@@ -1074,7 +1080,7 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-15 15:06';
+export const AUTO_GENERATED_AT = '2026-12-15 15:38';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {

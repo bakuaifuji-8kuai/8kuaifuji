@@ -23,7 +23,7 @@ import type {
   EvaluationTemplate, EvaluationRecord, EvaluationIndicator,
   // 🆕 代理商档案 + 付款申请
   SupplierAgent, PaymentRequest, IPaymentAccount,
-  ExpenseReimbursement, NonContractPayment,
+  ExpenseReimbursement, NonContractPayment, ILoanRequest, IRepaymentRequest,
   // 合同提醒设置
   ContractReminderSettings,
   // 非工程类-服务独立类型（B 方案）
@@ -50,6 +50,8 @@ import {
   MOCK_AGENT_CONTRACTS,
 } from '@/mock/biddingMockData';
 import { MOCK_EXPENSE_REIMBURSEMENTS } from '@/mock/expenseReimburseMock';
+import { MOCK_LOAN_REQUESTS } from '@/mock/loanMock';
+import { MOCK_REPAYMENT_REQUESTS } from '@/mock/repaymentMock';
 import { MOCK_NON_CONTRACT_PAYMENTS } from '@/mock/nonContractPaymentMock';
 import { MOCK_PAYMENT_ACCOUNTS } from '@/mock/paymentAccountsMock';
 import {
@@ -428,6 +430,18 @@ interface WarehouseState {
   addNonContractPayment: (r: NonContractPayment) => void;
   updateNonContractPayment: (id: string, data: Partial<NonContractPayment>) => void;
   deleteNonContractPayment: (id: string) => void;
+
+  // 🆕 借款申请（员工备用金预借，JK 单号；还款/报销冲抵审批通过时核销 repaidAmount）
+  loanRequests: ILoanRequest[];
+  addLoanRequest: (r: ILoanRequest) => void;
+  updateLoanRequest: (id: string, data: Partial<ILoanRequest>) => void;
+  deleteLoanRequest: (id: string) => void;
+
+  // 🆕 还款申请（核销借款，HK 单号；必须关联未还清借款单）
+  repaymentRequests: IRepaymentRequest[];
+  addRepaymentRequest: (r: IRepaymentRequest) => void;
+  updateRepaymentRequest: (id: string, data: Partial<IRepaymentRequest>) => void;
+  deleteRepaymentRequest: (id: string) => void;
 
   // 合同归档记录（跨台账/归档板块共享）
   contractArchives: ContractArchive[];
@@ -1367,6 +1381,11 @@ export const useStore = create<WarehouseState>()(
 
   // 🆕 非合同付款申请
   nonContractPayments: MOCK_NON_CONTRACT_PAYMENTS,
+
+  // 🆕 借款申请 / 还款申请
+  loanRequests: MOCK_LOAN_REQUESTS,
+  repaymentRequests: MOCK_REPAYMENT_REQUESTS,
+
   setPaymentRequests: (data) => set({ paymentRequests: data }),
   addPaymentRequest: (req) => set((state) => ({
     paymentRequests: [...state.paymentRequests, req],
@@ -1398,6 +1417,28 @@ export const useStore = create<WarehouseState>()(
   })),
   deleteNonContractPayment: (id) => set((state) => ({
     nonContractPayments: state.nonContractPayments.filter((r) => r.id !== id),
+  })),
+
+  // 🆕 借款申请
+  addLoanRequest: (r) => set((state) => ({
+    loanRequests: [...state.loanRequests, r],
+  })),
+  updateLoanRequest: (id, data) => set((state) => ({
+    loanRequests: state.loanRequests.map((r) => (r.id === id ? { ...r, ...data } : r)),
+  })),
+  deleteLoanRequest: (id) => set((state) => ({
+    loanRequests: state.loanRequests.filter((r) => r.id !== id),
+  })),
+
+  // 🆕 还款申请
+  addRepaymentRequest: (r) => set((state) => ({
+    repaymentRequests: [...state.repaymentRequests, r],
+  })),
+  updateRepaymentRequest: (id, data) => set((state) => ({
+    repaymentRequests: state.repaymentRequests.map((r) => (r.id === id ? { ...r, ...data } : r)),
+  })),
+  deleteRepaymentRequest: (id) => set((state) => ({
+    repaymentRequests: state.repaymentRequests.filter((r) => r.id !== id),
   })),
   // contractNature 过滤快捷方法（每次调用从 state.contractLedgers 实时 filter）
   // 注意：必须用 creator 注入的 get()，不能引用 useStore.getState()——persist 默认 merge 在
@@ -1761,8 +1802,23 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 44,
+      version: 45,
       migrate: (persistedState: any, version: number) => {
+        if (version < 45) {
+          // v44→v45：🆕 借款申请/还款申请模块上线（JK/HK 单号）——借款/还款演示单全量注入（模块首版无用户数据），
+          // 报销冲抵演示单 BX-20261212-006 按 id 排重替换；核销构成：
+          // JK-20261201-001 借款 8000 = HK-20261208-001 还款 3000 + BX-20261212-006 报销冲抵 2000 → 剩余 3000
+          persistedState.loanRequests = JSON.parse(JSON.stringify(MOCK_LOAN_REQUESTS));
+          persistedState.repaymentRequests = JSON.parse(JSON.stringify(MOCK_REPAYMENT_REQUESTS));
+          if (Array.isArray(persistedState.expenseReimbursements)) {
+            const list = persistedState.expenseReimbursements as any[];
+            const demo = MOCK_EXPENSE_REIMBURSEMENTS.find((r) => r.id === 'ER-20261212-006');
+            if (demo) {
+              const i = list.findIndex((r) => r && r.id === demo.id);
+              if (i >= 0) list[i] = JSON.parse(JSON.stringify(demo)); else list.push(JSON.parse(JSON.stringify(demo)));
+            }
+          }
+        }
         if (version < 44) {
           // v43→v44：🆕 非合同付款申请选合同条件化（仅退还合同履约保证金需选合同）+ 付款类发票登记——
           // 注入 2 条无合同演示单（押金退款 NHT-20261209-005 / 付款类保洁费带发票 NHT-20261211-006，按 id 幂等）；

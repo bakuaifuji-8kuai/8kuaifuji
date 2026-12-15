@@ -2611,6 +2611,9 @@ export interface ExpenseReimbursement {
   generalItems?: GeneralExpenseItem[];
   totalAmount: number;             // 合计金额（自动汇总）
   attachments?: PaymentAttachment[]; // 报销附件（发票/行程单/验收单等，最多 10 个）
+  /** 🆕 借款冲抵（2026-12-15）：报销审批通过时报销合计全额优先冲抵所选借款单剩余未还款（不超过余额），实付金额 = totalAmount - offsetAmount */
+  offsetLoanIds?: string[];          // 勾选冲抵的借款单 id（审批通过时按顺序分摊核销借款单 repaidAmount）
+  offsetAmount?: number;             // 冲抵金额快照（审批通过时核销，草稿/审批中仅预占校验）
   remark?: string;
   status: ReimburseStatus;
   // 付款（审批通过后独立闭环标记，不进入合同付款申请表）
@@ -2622,6 +2625,71 @@ export interface ExpenseReimbursement {
   approveTime?: string;
   approveRemark?: string;
   createTime?: string;
+}
+
+// ==================== 借款申请 / 还款申请（财务付款管理） ====================
+
+/** 借款/还款申请审批状态（复用费用报销审批流：草稿 → 提交待审批 → 通过/驳回） */
+export type LoanStatus = 'draft' | 'pending' | 'approved' | 'rejected';
+
+/**
+ * 借款申请（财务付款管理 > 借款申请，2026-12-15 新增）
+ * 员工因公事前预借备用金（差旅预借/活动备用金等）：源头单据（无上游单据）；
+ * 已还款金额 = 还款申请（审批通过）+ 报销冲抵（审批通过）实时累计；剩余未还款 = 借款金额 - 已还款金额
+ */
+export interface ILoanRequest {
+  id: string;
+  loanNo: string;                    // 借款申请编号（JK + YYYYMMDD + 3位）
+  loanDate: string;                  // 借款日期
+  handler: string;                   // 经办人（借款员工本人）
+  department: string;                // 经办人部门
+  loanAmount: number;                // 借款金额（元）
+  expectedRepayDate?: string;        // 预计还款日期
+  reason: string;                    // 借款事由
+  // 收款账户三要素（借款打款给经办人本人，复用费用报销收款信息模式）
+  receiptAccountName?: string;       // 收款户名（默认经办人）
+  receiptBankName?: string;          // 收款开户行
+  receiptBankAccountNo?: string;     // 收款银行账号
+  /** 已还款金额：还款申请/报销冲抵审批通过时累计（核销），初始 0 */
+  repaidAmount: number;
+  attachments?: Attachment[];        // 借款附件（借款审批单/借据等，最多 10 个）
+  remark?: string;
+  status: LoanStatus;
+  applicant?: string;                // 提单人
+  createTime?: string;
+  // 付款（审批通过后独立付款闭环，同费用报销，不进合同付款申请表）
+  payStatus?: 'unpaid' | 'paid';
+  payTime?: string;
+  payer?: string;
+  // 审批
+  approver?: string;
+  approveTime?: string;
+  approveRemark?: string;
+}
+
+/**
+ * 还款申请（财务付款管理 > 还款申请，2026-12-15 新增）
+ * 员工归还借款：必须关联一张未还清借款单核销；审批通过时累计借款单已还款金额。
+ * 还款为公司收款（资金流入），不产生付款打款。
+ */
+export interface IRepaymentRequest {
+  id: string;
+  repayNo: string;                   // 还款申请编号（HK + YYYYMMDD + 3位）
+  repayDate: string;                 // 还款日期
+  loanId: string;                    // 关联借款单 id（必须未还清）
+  loanNo: string;                    // 借款单号快照
+  handler: string;                   // 经办人（还款员工本人）
+  department: string;                // 经办人部门
+  repayAmount: number;               // 还款金额（≤借款单剩余未还款）
+  reason: string;                    // 还款事由
+  attachments?: Attachment[];        // 还款凭证附件（转账回单/收据等，最多 10 个）
+  remark?: string;
+  status: LoanStatus;
+  applicant?: string;
+  createTime?: string;
+  approver?: string;
+  approveTime?: string;
+  approveRemark?: string;
 }
 
 // ==================== 非合同付款申请 ====================

@@ -21,6 +21,7 @@ import type {
   PaymentAttachment,
   PaymentAttachmentType,
   Attachment,
+  ILoanRequest,
 } from '@/types';
 import {
   REIMBURSE_TYPE_LABELS,
@@ -81,6 +82,8 @@ export default function ExpenseReimbursementPage() {
   const deleteExpenseReimbursement = useStore((s) => s.deleteExpenseReimbursement);
   const suppliers = useStore((s) => s.suppliers);
   const paymentAccounts = useStore((s) => s.paymentAccounts);
+  const loanRequests = useStore((s) => s.loanRequests);
+  const updateLoanRequest = useStore((s) => s.updateLoanRequest);
   const currentUser = useStore((s) => s.currentUser);
 
   // ========== 顶部汇总 ==========
@@ -159,6 +162,7 @@ export default function ExpenseReimbursementPage() {
       bankAccount: '', bankName: '', contactPhone: '',
       status: 'draft', payStatus: 'unpaid',
     });
+    setOffsetIds([]);
     setModalOpen(true);
   };
 
@@ -166,12 +170,14 @@ export default function ExpenseReimbursementPage() {
     if (row.status !== 'draft') { alert('只有草稿状态的报销单可以编辑！'); return; }
     setEditing(row);
     setForm({ ...row });
+    setOffsetIds(row.offsetLoanIds || []);
     setModalOpen(true);
   };
 
   const openDetail = (row: ExpenseReimbursement) => {
     setEditing(null);
     setForm({ ...row });
+    setOffsetIds(row.offsetLoanIds || []);
     setModalOpen(true);
   };
 
@@ -323,6 +329,32 @@ export default function ExpenseReimbursementPage() {
     (imageRow?.attachments || []).filter((a) => a.type === kind);
 
   // ===== 保存（草稿 / 提交审批） =====
+  // ===== 借款冲抵（2026-12-15）：勾选未还清借款单，报销合计全额优先冲抵（不超余额），超出部分打款 =====
+  // 核销时机：报销审批通过时按勾选顺序分摊累计借款单 repaidAmount；草稿/审批中仅做余额预占校验
+  const [offsetIds, setOffsetIds] = useState<string[]>([]);
+  const toggleOffset = (id: string) => setOffsetIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  const outstandingLoans = useMemo(
+    () => loanRequests.filter((l) => l.status === 'approved' && (l.loanAmount || 0) - (l.repaidAmount || 0) > 0),
+    [loanRequests],
+  );
+
+  /** 冲抵分摊计划：按勾选顺序逐张填满（报销合计 → 各借款单剩余未还款） */
+  const offsetPlan = useMemo(() => {
+    const total = calcTotal(form);
+    let left = total;
+    const rows: { loan: ILoanRequest; amount: number }[] = [];
+    offsetIds.forEach((id) => {
+      const loan = loanRequests.find((l) => l.id === id);
+      if (!loan) return;
+      const rem = Math.max(0, (loan.loanAmount || 0) - (loan.repaidAmount || 0));
+      const take = Math.min(left, rem);
+      if (take > 0) { rows.push({ loan, amount: Math.round(take * 100) / 100 }); left -= take; }
+    });
+    const offsetAmount = Math.round((total - left) * 100) / 100;
+    return { total, rows, offsetAmount, payable: Math.round(left * 100) / 100 };
+  }, [offsetIds, form, loanRequests]);
+
   const save = (submit: boolean) => {
     if (!form.reimburseType) { alert('请选择报销类型！'); return; }
     if (form.reimburseType === 'travel' && !(form.reason || '').trim()) { alert('请填写出差事由！'); return; }
@@ -340,6 +372,9 @@ export default function ExpenseReimbursementPage() {
     const finalForm: Partial<ExpenseReimbursement> = {
       ...form,
       totalAmount: total,
+      // 借款冲抵快照（审批通过时按此分摊核销借款单 repaidAmount）
+      offsetLoanIds: offsetIds.length > 0 ? offsetIds : undefined,
+      offsetAmount: offsetIds.length > 0 ? offsetPlan.offsetAmount : undefined,
       status: submit ? 'pending' : 'draft',
     };
     if (editing) {
@@ -377,6 +412,21 @@ export default function ExpenseReimbursementPage() {
       approveTime: new Date().toISOString().slice(0, 19).replace('T', ' '),
       approveRemark: approveRemark || undefined,
     });
+    // 🆕 核销借款冲抵：审批通过时按快照冲抵金额逐张填满分摊，累计借款单已还款金额
+    if (approveAction === 'approved' && (approveModal.offsetLoanIds || []).length > 0) {
+      let left = approveModal.offsetAmount || 0;
+      (approveModal.offsetLoanIds || []).forEach((id) => {
+        if (left <= 0) return;
+        const loan = loanRequests.find((l) => l.id === id);
+        if (!loan) return;
+        const rem = Math.max(0, (loan.loanAmount || 0) - (loan.repaidAmount || 0));
+        const take = Math.min(left, rem);
+        if (take > 0) {
+          updateLoanRequest(loan.id, { repaidAmount: (loan.repaidAmount || 0) + take });
+          left -= take;
+        }
+      });
+    }
     setApproveModal(null);
   };
 
@@ -433,6 +483,12 @@ export default function ExpenseReimbursementPage() {
     { key: 'department', title: '报销部门', width: '110px' },
     { key: 'payeeName', title: '收款人', width: '90px' },
     { key: 'totalAmount', title: '合计金额', width: '120px', align: 'right', render: (r) => <span className="font-semibold text-indigo-600">{fmt(r.totalAmount)}</span> },
+    {
+      key: 'offset', title: '借款冲抵', width: '100px', align: 'right',
+      render: (r) => r.offsetAmount
+        ? <span className="font-medium text-violet-600" title={`冲抵借款单：${(r.offsetLoanIds || []).map((id) => loanRequests.find((l) => l.id === id)?.loanNo || id).join('、')}`}>{fmt(r.offsetAmount)}</span>
+        : <span className="text-slate-300">-</span>,
+    },
     {
       key: 'payStatus', title: '付款状态', width: '90px',
       render: (r) => r.status === 'approved' ? (
@@ -972,7 +1028,71 @@ export default function ExpenseReimbursementPage() {
             </div>
           )}
 
-          {/* ===== 五、报销附件 ===== */}
+          {/* ===== 五、借款冲抵（选填）：勾选未还清借款单，报销合计全额优先冲抵，超出部分打款 ===== */}
+          <div>
+            <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>五、借款冲抵（选填：报销金额优先冲抵借款，多退少补）
+            </div>
+            {(() => {
+              // 详情态只展示已勾选的借款单；编辑/新增展示全部未还清借款单
+              const list: ILoanRequest[] = isDetail
+                ? (offsetIds.map((id) => loanRequests.find((l) => l.id === id)).filter(Boolean) as ILoanRequest[])
+                : outstandingLoans;
+              if (list.length === 0) {
+                return (
+                  <div className="text-xs text-slate-400 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                    当前没有未还清的借款单（借款申请审批通过后可在此勾选冲抵）。
+                  </div>
+                );
+              }
+              return (
+                <>
+                  <div className="rounded-lg border border-slate-200 overflow-hidden">
+                    <table className="w-full text-[13px]">
+                      <thead>
+                        <tr className="bg-slate-50 text-slate-600">
+                          <th className="px-3 py-2 text-left w-10">{!isDetail ? '冲抵' : ''}</th>
+                          <th className="px-3 py-2 text-left">借款单号</th>
+                          <th className="px-3 py-2 text-left">经办人（部门）</th>
+                          <th className="px-3 py-2 text-right">借款金额</th>
+                          <th className="px-3 py-2 text-right">剩余未还款</th>
+                          <th className="px-3 py-2 text-right">本次冲抵金额</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {list.map((l) => {
+                          const checked = offsetIds.includes(l.id);
+                          const plan = offsetPlan.rows.find((row) => row.loan.id === l.id);
+                          return (
+                            <tr key={l.id} className="border-t border-slate-100 hover:bg-violet-50/30">
+                              <td className="px-3 py-1.5">
+                                {!isDetail && (
+                                  <input type="checkbox" checked={checked} onChange={() => toggleOffset(l.id)} className="accent-indigo-600" />
+                                )}
+                              </td>
+                              <td className="px-3 py-1.5 font-mono text-xs text-indigo-600">{l.loanNo}</td>
+                              <td className="px-3 py-1.5 text-slate-700">{l.handler}（{l.department}）</td>
+                              <td className="px-3 py-1.5 text-right text-slate-600">{fmt(l.loanAmount)}</td>
+                              <td className="px-3 py-1.5 text-right text-rose-600">{fmt(Math.max(0, (l.loanAmount || 0) - (l.repaidAmount || 0)))}</td>
+                              <td className="px-3 py-1.5 text-right font-medium text-violet-600">{checked && plan ? fmt(plan.amount) : '-'}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-2 flex items-center justify-end gap-6 text-[13px] flex-wrap">
+                    <span className="text-slate-600">报销合计：<b className="text-slate-800">{fmt(offsetPlan.total)}</b></span>
+                    <span className="text-slate-600">冲抵借款金额：<b className="text-violet-600">{fmt(offsetPlan.offsetAmount)}</b></span>
+                    <span className="text-slate-600">本次实付金额：<b className="text-indigo-600">{fmt(offsetPlan.payable)}</b></span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-amber-600">冲抵在报销审批通过时核销（累计借款单已还款金额）；本次实付金额 = 报销合计 - 冲抵借款金额，仅差额打款。</div>
+                </>
+              );
+            })()}
+          </div>
+
+          {/* ===== 六、报销附件 ===== */}
           {formType && (
             <div>
               <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">

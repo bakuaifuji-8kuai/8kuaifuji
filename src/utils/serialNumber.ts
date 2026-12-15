@@ -76,4 +76,8 @@ export const SERIAL_CONFIG = {
   REIMBURSE: { prefix: 'BX', includeDay: true, seqLength: 3 },
   // 非合同付款申请：NHT + YYYYMMDD + 3位
   NON_CONTRACT_PAY: { prefix: 'NHT', includeDay: true, seqLength: 3 },
+  // 借款申请：JK + YYYYMMDD + 3位
+  LOAN: { prefix: 'JK', includeDay: true, seqLength: 3 },
+  // 还款申请：HK + YYYYMMDD + 3位
+  REPAYMENT: { prefix: 'HK', includeDay: true, seqLength: 3 },
 } as const;

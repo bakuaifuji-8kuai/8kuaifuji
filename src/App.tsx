@@ -65,6 +65,8 @@ import ContractNonProcurementPage from "@/pages/Procurement/ContractNonProcureme
 import ContractExhibitionPage from "@/pages/Procurement/ContractExhibitionPage";
 import ContractPaymentRequestPage from "@/pages/Procurement/ContractPaymentRequestPage";
 import ExpenseReimbursementPage from "@/pages/Procurement/ExpenseReimbursementPage";
+import LoanRequestPage from "@/pages/Finance/LoanRequestPage";
+import RepaymentRequestPage from "@/pages/Finance/RepaymentRequestPage";
 import NonContractPaymentPage from "@/pages/Procurement/NonContractPaymentPage";
 import SupplierAgentPage from "@/pages/Procurement/SupplierAgentPage";
 import ContractArchivePage from "@/pages/Procurement/ContractArchivePage";
@@ -134,6 +136,8 @@ export default function App() {
           <Route path="basic/service-category" element={<ServiceCategoryPage />} />
           <Route path="basic/service-product" element={<ServiceProductPage />} />
           <Route path="finance/payment-account" element={<PaymentAccountPage />} />
+          <Route path="finance/loan-request" element={<LoanRequestPage />} />
+          <Route path="finance/repayment-request" element={<RepaymentRequestPage />} />
           <Route path="finance/invoice-management" element={<InvoiceManagementPage />} />
           <Route path="basic/service-application" element={<ServiceApplicationPage />} />
 
