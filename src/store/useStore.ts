@@ -1738,8 +1738,18 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 39,
+      version: 40,
       migrate: (persistedState: any, version: number) => {
+        if (version < 40) {
+          // v39→v40：🗑️ 下线自办展付款申请菜单页面——
+          // ① paymentRequests 删除自办展/合办展代理分成付款演示单（PR-112801~803，无 paymentKind 旧形态）；
+          // ② 同时清理 paymentKind='non_contract' 旧双轨单据（PaymentRequestPage 内嵌旧版非合同付款弹窗产物，
+          //    已被 12-12 独立「非合同付款申请」页 nonContractPayments 底座取代）；
+          // ③ 合同付款申请（contract_general）单据不受影响；支出台账已支付口径实时聚合自动归零
+          persistedState.paymentRequests = ((persistedState.paymentRequests as any[]) || []).filter(
+            (r: any) => !['PR-112801', 'PR-112802', 'PR-112803'].includes(r.id) && r.paymentKind !== 'non_contract',
+          );
+        }
         if (version < 39) {
           // v38→v39：🆕 付款申请发票登记（合同付款/自办展付款，价税分离）——
           // ① 发票字段为可选新字段，旧单据无需迁移（未登记发票信息保持空展示「-」）；

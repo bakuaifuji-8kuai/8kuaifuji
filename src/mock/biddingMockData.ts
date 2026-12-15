@@ -2332,7 +2332,7 @@ export const MOCK_AGENT_CONTRACTS: ContractLedger[] = [
     supplierId: 'AG-112801', counterpartyName: '长沙星展会展代理有限公司', counterpartyContact: '王代理',
     mainContent: '2027 新春自办展招展代理（代理费按展位销售分成）',
     signingDate: '2026-11-20', effectiveDate: '2026-11-25', terminationDate: '2027-03-31',
-    amount: 860000, paidAmount: 258000, businessCategory: 'expense', status: 'active',
+    amount: 860000, paidAmount: 0, businessCategory: 'expense', status: 'active', // 自办展付款申请已下线，原首期已付 258000 来源单据 PR-112801 已移除
     payeeAccountName: '长沙星展会展代理有限公司', payeeBankName: '中国工商银行长沙会展支行', payeeBankAccountNo: '1901002109201128001', // 与代理商档案 AG-112801 收款账户一致
     projectName: '2027 新春自办展', // 非招采合同：手填所属项目
     performanceBond: { gateByFormation: false, isEnabled: false }, archiveStatus: 'not_started', enableExpireAlert: true,
@@ -2353,60 +2353,11 @@ export const MOCK_AGENT_CONTRACTS: ContractLedger[] = [
 ];
 
 /**
- * 付款申请 ×3（全部挂上方代理合同，无孤立单据）
- * - HT-AG-DEMO1：30% 已通过 + 30% 待审批 → 累计申请付款 516000（与合同 paidAmount 首期 258000 对齐）
- * - HT-AG-DEMO2：20% 草稿（草稿不计入累计）→ 累计 0
+ * 付款申请演示单（合同付款申请 contract_general ×12，PR-CG-101~112）
+ * ⚠️ 自办展付款申请已下线（2026-12-15）：原自办展/合办展代理分成付款演示单 PR-112801~803 已移除，
+ *    HT-AG-DEMO1.paidAmount 同步归零（首期 258000 来源单据已删）；代理分成付款如需恢复由「合同付款申请」承接（PR-CG-110/112 挂代理合同）
  */
 export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
-  {
-    id: 'PR-112801', paymentNo: 'FK-20261125-001',
-    invoiceIsVat: true, invoiceTaxRate: 6, invoiceTaxAmount: 14622.64,
-    contractId: 'HT-AG-DEMO1', contractNo: 'HT-20261128AG1', contractName: '2027 新春自办展招展代理合同—长沙星展',
-    contractType: 'self_host', formation: 'agency_contract', agentId: 'AG-112801',
-    counterpartyName: '长沙星展会展代理有限公司', counterpartyAddress: '长沙市天心区会展大道 88 号',
-    counterpartyContact: '王代理', counterpartyPhone: '0731-86621128',
-    receiptAccountName: '长沙星展会展代理有限公司', receiptBankName: '中国工商银行长沙会展支行', receiptBankAccountNo: '1901002109201128001',
-    payAccountName: '长沙国际会展中心管理有限公司', payBankName: '中国工商银行长沙会展支行', payBankAccountNo: '1901002109200000001',
-    contractAmount: 860000, paidPercent: 30, requestAmount: 258000,
-    expenseDepartment: '招商部', expenseType: '代理费',
-    summary: '2027 新春自办展招展代理（代理费按展位销售分成）',
-    remark: '首期款，招展进度达成 30%',
-    projectName: '2027 新春自办展', attachments: [], totalAppliedAmount: 258000,
-    status: 'approved', applicant: '测试用户', createTime: '2026-11-25 10:00:00',
-    approver: '财务主管-钱', approveTime: '2026-11-26 14:00:00',
-  },
-  {
-    id: 'PR-112802', paymentNo: 'FK-20261127-002',
-    invoiceIsVat: true, invoiceTaxRate: 6, invoiceTaxAmount: 14622.64,
-    contractId: 'HT-AG-DEMO1', contractNo: 'HT-20261128AG1', contractName: '2027 新春自办展招展代理合同—长沙星展',
-    contractType: 'self_host', formation: 'agency_contract', agentId: 'AG-112801',
-    counterpartyName: '长沙星展会展代理有限公司', counterpartyAddress: '长沙市天心区会展大道 88 号',
-    counterpartyContact: '王代理', counterpartyPhone: '0731-86621128',
-    receiptAccountName: '长沙星展会展代理有限公司', receiptBankName: '中国工商银行长沙会展支行', receiptBankAccountNo: '1901002109201128001',
-    payAccountName: '长沙国际会展中心管理有限公司', payBankName: '中国工商银行长沙会展支行', payBankAccountNo: '1901002109200000001',
-    contractAmount: 860000, paidPercent: 30, requestAmount: 258000,
-    expenseDepartment: '招商部', expenseType: '代理费',
-    summary: '2027 新春自办展招展代理（代理费按展位销售分成）',
-    remark: '第二期款',
-    projectName: '2027 新春自办展', attachments: [], totalAppliedAmount: 516000,
-    status: 'pending', applicant: '测试用户', createTime: '2026-11-27 09:30:00',
-  },
-  {
-    id: 'PR-112803', paymentNo: 'FK-20261127-003',
-    invoiceIsVat: false, invoiceTaxRate: 6, invoiceTaxAmount: 5094.34,
-    contractId: 'HT-AG-DEMO2', contractNo: 'HT-20261128AG2', contractName: '2027 春季合办展招商代理合同—湖南中展',
-    contractType: 'joint_host', formation: 'agency_contract', agentId: 'AG-112802',
-    counterpartyName: '湖南中展招商代理有限公司', counterpartyAddress: '长沙市开福区湘江北路 66 号',
-    counterpartyContact: '李经理', counterpartyPhone: '0731-86621228',
-    receiptAccountName: '湖南中展招商代理有限公司', receiptBankName: '中国建设银行长沙湘江支行', receiptBankAccountNo: '4300150119201128002',
-    payAccountName: '长沙国际会展中心管理有限公司', payBankName: '中国工商银行长沙会展支行', payBankAccountNo: '1901002109200000001',
-    contractAmount: 450000, paidPercent: 20, requestAmount: 90000,
-    expenseDepartment: '市场部', expenseType: '代理费',
-    summary: '2027 春季合办展招商代理（按招商金额 5% 结算代理费）',
-    remark: '首期预付款（草稿，尚未提交审批）',
-    projectName: '2027 春季合办展', attachments: [], totalAppliedAmount: 0,
-    status: 'draft', applicant: '测试用户', createTime: '2026-11-27 16:00:00',
-  },
   // ===== 合同付款申请（contract_general）：招采/非招采中资金流向为流出且执行中的合同按比例付款 =====
   // 链路：HT-DEMO2-10 年度会展综合服务框架合同（招采·执行中）→ FK-20261205-101
   {
@@ -2569,7 +2520,7 @@ export const MOCK_PAYMENT_REQUESTS: PaymentRequest[] = [
     expenseDepartment: '招商部', expenseType: '代理费',
     summary: '2027 新春自办展招展代理（代理费按展位销售分成）',
     remark: '第三期代理费，招展进度达成 70%',
-    projectName: '2027 新春自办展', attachments: [], receiptAccountName: '长沙星展会展代理有限公司', receiptBankName: '中国工商银行长沙会展支行', receiptBankAccountNo: '1901002109201128001', payAccountName: '长沙国际会展中心管理有限公司', payBankName: '中国工商银行长沙会展支行', payBankAccountNo: '1901002109200000001', totalAppliedAmount: 344000,
+    projectName: '2027 新春自办展', attachments: [], receiptAccountName: '长沙星展会展代理有限公司', receiptBankName: '中国工商银行长沙会展支行', receiptBankAccountNo: '1901002109201128001', payAccountName: '长沙国际会展中心管理有限公司', payBankName: '中国工商银行长沙会展支行', payBankAccountNo: '1901002109200000001', totalAppliedAmount: 86000,
     status: 'pending', applicant: '测试用户', createTime: '2026-12-01 10:40:00',
     paymentKind: 'contract_general',
   },

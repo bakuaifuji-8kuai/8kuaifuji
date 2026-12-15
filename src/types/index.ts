@@ -2477,7 +2477,7 @@ export interface PaymentRequest {
   bankName?: string;              // 对方开户行（收款账户）
   bankAccountNo?: string;         // 对方银行账号（收款账户）
   contractAmount: number;         // 合同金额（元）
-  paidPercent?: number;           // 本次付款比例（%）：自办展付款申请（代理分成）按比例付款使用；合同付款申请已改为金额直填，不再写入
+  paidPercent?: number;           // 本次付款比例（%）：历史自办展付款申请（已下线）使用；合同付款申请金额直填不写入，仅旧单据展示
   requestAmount: number;          // 本次申请付款 = 合同金额 × 比例（元，自动计算）
   expenseDepartment?: string;     // 支出部门
   expenseType?: string;           // 费用类型
@@ -2486,7 +2486,7 @@ export interface PaymentRequest {
   summary?: string;               // 合同摘要
   remark?: string;                // 备注
   attachments?: PaymentAttachment[]; // 付款说明材料（合同付款条款/进度确认单/结算单等）
-  /** 🆕 付款类型：contract=按合同付款（自办展代理合同比例付款）；non_contract=非合同付款（质保金/履约保证金）；contract_general=合同付款申请（招采/非招采支出类执行中合同，金额直填+敞口校验） */
+  /** 🆕 付款类型：contract=按合同付款（历史自办展代理合同比例付款，页面已下线）；non_contract=非合同付款（质保金/履约保证金）；contract_general=合同付款申请（招采/非招采支出类执行中合同，金额直填+敞口校验） */
   paymentKind?: 'contract' | 'non_contract' | 'contract_general';
   /** 🆕 合同付款申请：收付款账户对公三要素（收款侧可从合同「对方收款信息」带出；付款侧为我方出账账户） */
   receiptAccountName?: string;    // 收款户名（对方开户名称）
@@ -2495,7 +2495,7 @@ export interface PaymentRequest {
   payAccountName?: string;        // 付款户名（我方出账名称）
   payBankName?: string;           // 付款开户行（我方）
   payBankAccountNo?: string;      // 付款银行账号（我方出账）
-  /** 🆕 发票登记（合同付款申请/自办展付款申请，非必填；非合同付款退款性质不登记）：价税分离口径 税额=付款金额÷(1+税率)×税率 */
+  /** 🆕 发票登记（合同付款申请，非必填；原自办展付款申请已下线、非合同付款退款性质不登记）：价税分离口径 税额=付款金额÷(1+税率)×税率 */
   invoiceIsVat?: boolean;         // 是否增值税专用发票
   invoiceTaxRate?: number;        // 税率（%，如 13/9/6/3/0）
   invoiceTaxAmount?: number;      // 税额（元，按付款金额自动价税分离可手改）

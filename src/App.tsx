@@ -61,7 +61,6 @@ import ContractExpenseLedgerPage from "@/pages/Procurement/ContractExpenseLedger
 import ContractProcurementPage from "@/pages/Procurement/ContractProcurementPage";
 import ContractNonProcurementPage from "@/pages/Procurement/ContractNonProcurementPage";
 import ContractExhibitionPage from "@/pages/Procurement/ContractExhibitionPage";
-import PaymentRequestPage from "@/pages/Procurement/PaymentRequestPage";
 import ContractPaymentRequestPage from "@/pages/Procurement/ContractPaymentRequestPage";
 import ExpenseReimbursementPage from "@/pages/Procurement/ExpenseReimbursementPage";
 import NonContractPaymentPage from "@/pages/Procurement/NonContractPaymentPage";
@@ -186,7 +185,6 @@ export default function App() {
           <Route path="procurement/contract-archive" element={<ContractArchivePage />} />
           <Route path="procurement/contract-purchase-order" element={<ContractPurchaseOrderPage />} />
           <Route path="procurement/contract-payment-request" element={<ContractPaymentRequestPage />} />
-          <Route path="procurement/payment-request" element={<PaymentRequestPage />} />
           <Route path="procurement/expense-reimbursement" element={<ExpenseReimbursementPage />} />
           <Route path="procurement/non-contract-payment" element={<NonContractPaymentPage />} />
           <Route path="procurement/supplier-agent" element={<SupplierAgentPage />} />
