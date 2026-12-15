@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, FileWarning, CalendarCheck, Wallet, UserCog, Gavel, Archive,
-  ChevronRight, ExternalLink, Bell, Save, X
+  ChevronRight, ExternalLink, Bell, Save, X, FileText
 } from 'lucide-react';
 import FeatureHelpButton from '@/components/common/FeatureHelpButton';
 import Modal from '@/components/common/Modal';
@@ -21,7 +21,8 @@ type AlertType =
   | 'contract_paid'       // 合同已支付占比
   | 'supplier_qual'       // 供应商资质到期
   | 'bidding_end'         // 招采截止临近
-  | 'archive_overdue';    // 合同归档逾期
+  | 'archive_overdue'     // 合同归档逾期
+  | 'demand_contract_overdue'; // 🆕 需求新签合同超期未签（立项通过 N 天）
 
 type AlertLevel = 'danger' | 'warning';
 
@@ -46,6 +47,7 @@ const TYPE_META: Record<AlertType, { label: string; icon: any; color: string; bg
   supplier_qual:   { label: '供应商资质', icon: UserCog,       color: 'text-cyan-600',  bg: 'bg-cyan-50' },
   bidding_end:     { label: '招采截止',   icon: FileWarning,   color: 'text-orange-600',bg: 'bg-orange-50' },
   archive_overdue: { label: '归档逾期',   icon: Archive,       color: 'text-slate-600', bg: 'bg-slate-50' },
+  demand_contract_overdue: { label: '签约超期', icon: FileText,    color: 'text-indigo-600', bg: 'bg-indigo-50' },
 };
 
 // ==================== 辅助函数 ====================
@@ -287,12 +289,40 @@ export default function ProcurementAlertDashboard() {
       }
     });
 
+    // ---------- 7) 🆕 需求：新签合同超期未签（needContract='yes' 立项通过 N 天仍无关联合同） ----------
+    // 口径（用户确认）：计时起点=立项审批通过时间 confirmApproveTime；合同存在即算已签（demandId 关联且未终止，含草稿/审批中）
+    procurementDemands.forEach((d: ProcurementDemand) => {
+      if (d.needContract !== 'yes') return;            // 仅确定要新签合同的需求（挂账/不签不涉及）
+      if (d.status !== 'confirm_approved') return;     // 仅立项审批通过的生效需求
+      if (!d.confirmApproveTime) return;               // 无立项通过时间无法起算
+      const signed = contractLedgers.some(
+        (c: ContractLedger) => c.demandId === d.id && c.status !== 'terminated',
+      );
+      if (signed) return;                              // 已有关联合同 → 不提醒
+      const elapsed = -diffDays(d.confirmApproveTime, today); // 立项通过至今天数
+      const dcDays = reminderSettings?.demandContractDays ?? 30;
+      if (elapsed >= dcDays) {
+        result.push({
+          id: `demand_contract-${d.id}`,
+          type: 'demand_contract_overdue',
+          level: elapsed >= dcDays * 2 ? 'danger' : 'warning',
+          title: '新签合同超期',
+          message: `立项通过后 ${elapsed} 天仍未签订合同（阈值 ${dcDays} 天）`,
+          sourceId: d.id,
+          sourceNo: d.demandNo,
+          sourceName: d.projectName,
+          meta: `申请部门 ${d.applicantDept || '-'} · 申请人 ${d.applicant || '-'} · 立项通过 ${(d.confirmApproveTime || '').slice(0, 10)}`,
+          jumpPath: `/procurement/demand-ledger?id=${d.id}`,
+        });
+      }
+    });
+
     // 排序：danger 在前，按到期紧迫度
     return result.sort((a, b) => {
       if (a.level !== b.level) return a.level === 'danger' ? -1 : 1;
       return a.type.localeCompare(b.type);
     });
-  }, [contractLedgers, suppliers, biddings, reminderSettings]);
+  }, [contractLedgers, suppliers, biddings, procurementDemands, reminderSettings]);
 
   // ====== 分类统计 ======
   const stats = useMemo(() => {
@@ -301,6 +331,7 @@ export default function ProcurementAlertDashboard() {
     const byType: Record<AlertType, number> = {
       contract_expire: 0, contract_eval: 0, contract_paid: 0,
       supplier_qual: 0, bidding_end: 0, archive_overdue: 0,
+      demand_contract_overdue: 0,
     };
     allAlerts.forEach((a) => { byType[a.type]++; });
     return { danger, warning, byType };
@@ -315,6 +346,7 @@ export default function ProcurementAlertDashboard() {
     { key: 'supplier_qual',    label: '供应商资质', icon: UserCog,       count: stats.byType.supplier_qual },
     { key: 'bidding_end',      label: '招采截止',   icon: FileWarning,   count: stats.byType.bidding_end },
     { key: 'archive_overdue',  label: '归档逾期',   icon: Archive,       count: stats.byType.archive_overdue },
+    { key: 'demand_contract_overdue', label: '签约超期', icon: FileText, count: stats.byType.demand_contract_overdue },
   ];
 
   // 当前选中 tab（组件级 state 用 useState，这里简化为 props 形式）
@@ -483,6 +515,33 @@ export default function ProcurementAlertDashboard() {
                     max={365}
                     value={draft.archiveOverdueDays}
                     onChange={(e) => setDraft({ ...draft, archiveOverdueDays: Number(e.target.value) || 0 })}
+                    className="w-16 h-8 px-2 border border-slate-300 rounded text-center focus:outline-none focus:border-indigo-400"
+                  />
+                  <span className="text-sm text-slate-500">天</span>
+                </div>
+              </div>
+            </div>
+
+            {/* --- 🆕 需求类预警 --- */}
+            <div className="bg-indigo-50/40 rounded-lg p-4 border border-indigo-100">
+              <div className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                <span className="w-1 h-4 bg-gradient-to-b from-indigo-500 to-purple-500 rounded" />
+                需求类预警（1 种）
+              </div>
+
+              {/* 需求新签合同超期 */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm text-slate-700 font-medium">需求新签合同超期提醒天数</div>
+                  <div className="text-xs text-slate-400 mt-0.5">确定新签合同的需求，立项通过 N 天仍未签合同 → 触发预警</div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={draft.demandContractDays ?? 30}
+                    onChange={(e) => setDraft({ ...draft, demandContractDays: Number(e.target.value) || 0 })}
                     className="w-16 h-8 px-2 border border-slate-300 rounded text-center focus:outline-none focus:border-indigo-400"
                   />
                   <span className="text-sm text-slate-500">天</span>

@@ -1738,8 +1738,20 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 40,
+      version: 41,
       migrate: (persistedState: any, version: number) => {
+        if (version < 41) {
+          // v40→v41：🆕 需求新签合同超期预警上线——注入签约超期演示需求 DEMO2-DEM-17
+          //（needContract='yes' 立项通过 2026-11-08，超 30 天阈值仍未签合同 → 预警中心触发「签约超期」；按 id 幂等合并，用户自建数据不受影响）
+          const DEM17_ID = 'DEMO2-DEM-17';
+          const dem17 = SUPPLEMENT_DEMO_DATA.demands.filter((d) => d.id === DEM17_ID);
+          if (dem17.length > 0 && Array.isArray(persistedState.procurementDemands)) {
+            persistedState.procurementDemands = [
+              ...persistedState.procurementDemands.filter((d: any) => d?.id !== DEM17_ID),
+              ...dem17,
+            ];
+          }
+        }
         if (version < 40) {
           // v39→v40：🗑️ 下线自办展付款申请菜单页面——
           // ① paymentRequests 删除自办展/合办展代理分成付款演示单（PR-112801~803，无 paymentKind 旧形态）；

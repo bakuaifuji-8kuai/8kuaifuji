@@ -2730,6 +2730,8 @@ export interface ContractReminderSettings {
   biddingEndDays: number;
   /** 合同归档逾期判断天数（合同终止/完成后 N 天仍未归档 → 逾期） */
   archiveOverdueDays: number;
+  /** 🆕 需求新签合同超期提醒天数：needContract='yes' 需求立项审批通过后 N 天仍未签合同（无关联合同）→ 触发预警（老缓存缺字段用 ?? 30 兜底） */
+  demandContractDays?: number;
 }
 
 /** 全局预警设置默认值 */
@@ -2746,6 +2748,7 @@ export const DEFAULT_CONTRACT_REMINDER_SETTINGS: ContractReminderSettings = {
   supplierQualDays: 30,
   biddingEndDays: 3,
   archiveOverdueDays: 30,
+  demandContractDays: 30,
 };
 
 /** 考核类型 → 提醒配置 key 映射（过滤掉 warranty/single 兼容类型） */

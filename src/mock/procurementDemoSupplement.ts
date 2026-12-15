@@ -504,6 +504,38 @@ export const SUPPLEMENT_DEMANDS: ProcurementDemand[] = [
       { id: 'PR-DEMO2-16-1', dept: '保洁绿化部', projectName: '开荒+展期保洁', mainContent: '6 个展馆开荒 1 次 + 展期 4 天驻场保洁 25 人', budgetAmount: 186000, budgetControlAmount: 182000, approvalMeetingName: '9 月服务采购评审会', approvalDate: '2026-09-19' },
     ],
   },
+
+  // ---------- 立项通过且确定新签合同、但超期未签约（新签合同超期预警演示，需求单为源头单据无下游） ----------
+  {
+    id: 'DEMO2-DEM-17',
+    demandNo: 'CGQQ202609017',
+    demandType: 'service_non_engineering',
+    businessCategory: 'non_engineering',
+    subType: 'service',
+    procurementType: 'outside_framework',
+    procurementMode: 'sign_report',
+    isThreeImportant: false,
+    needContract: 'yes',
+    applicant: '吴十一',
+    applicantDept: '市场推广部',
+    applyDate: '2026-10-28',
+    projectName: '秋季展会展商邀约推广服务（签约超期预警演示）',
+    estimatedAmount: 88000,
+    requiredDeliveryDate: '2026-12-25',
+    reason: '清单外服务采购，立项通过后供应商商务谈判周期较长，合同尚未签订——新签合同超期预警演示需求',
+    status: 'confirm_approved',
+    createTime: '2026-10-28 09:30:00',
+    approveTime: '2026-11-02 10:00:00',
+    approver: '李总',
+    confirmSubmitter: '吴十一',
+    confirmSubmitTime: '2026-11-05 14:00:00',
+    confirmApprover: '张副总',
+    confirmApproveTime: '2026-11-08 11:00:00',
+    details: [],
+    projectRows: [
+      { id: 'PR-DEMO2-17-1', dept: '市场推广部', projectName: '展商邀约推广', mainContent: '秋季展会展商邀约推广（渠道投放 + 邀约函制作）', budgetAmount: 88000, budgetControlAmount: 86000, approvalMeetingName: '11 月服务采购签报', approvalDate: '2026-11-08' },
+    ],
+  },
 ];
 
 // ====================================================================
