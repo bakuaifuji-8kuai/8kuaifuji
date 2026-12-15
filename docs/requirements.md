@@ -880,3 +880,61 @@
 自检结果：
 - 已完成：拆解 3 项全部落地；演示命中验证（DEM-17 elapsed=37 天 ≥30 → warning）；现有 5 条 confirm_approved 演示需求均挂合同不误报；tsc/build 通过；三通道部署成功
 - 有遗漏：无
+
+需求 #17：付款账户基本户管理（付款户名/付款开户行/付款银行账号统一档案）
+提出日期：2026-12-15
+状态：已完成
+
+需求原文：
+> 新增付款账户基本户管理。
+> 含
+> 付款户名
+> 付款开户行
+> 付款银行账号
+> 等字段。
+
+规范化描述：
+- 功能背景：付款侧账户信息散落在三个付款页面手填/常量预填（合同付款申请户名固定预填公司名、开户行/账号全手填；非合同付款同；费用报销仅户名），无统一档案，账号录入易错且不可追溯
+- 核心诉求：基础资料新增付款账户档案管理，统一维护我方对公出账账户三要素（付款户名/付款开户行/付款银行账号），标记「基本户」作为各类付款申请的默认带出来源
+- 约束条件：不加联行号（2026-12-14 拍板沿用）；基本户全局唯一；停用账户不参与默认带出；已提交付款单不受基本户切换影响
+
+需求拆解：
+1. [付款账户档案管理页面] — 功能新增 — P0 — 验收：基础资料菜单新增「付款账户管理」，支持新增/编辑/删除/搜索，户名/开户行/账号必填，账号格式 6~32 位校验 ✅
+2. [基本户标记全局唯一] — 功能新增 — P0 — 验收：「设为基本户」后其余账户自动取消标记；基本户不可删除；停用账户不可设为基本户 ✅
+3. [三处付款侧默认带出] — 功能新增 — P1 — 验收：合同付款申请/非合同付款申请新增时付款三要素带出基本户（可手改，未设置基本户兜底公司名）；费用报销出账户名带出基本户户名 ✅
+4. [功能说明口径同步] — 优化 — P2 — 验收：合同付款申请帮助「付款银行账号」字段口径更新为基本户带出来源 ✅
+
+方案对比与选型
+现状快照：已有——三个付款页面的付款侧三要素字段（payAccountName/payBankName/payBankAccountNo）、OUR_COMPANY_NAME 常量预填；不具备——付款账户档案模块（无类型、无 store、无页面、无菜单）
+
+方案对比：
+- 方案 A：档案+联动。实现路径：IPaymentAccount 类型 + store 5 函数 + 管理页面 + 菜单/路由 + 三处付款页 openAdd 默认带出基本户（可手改）。优点：档案统一维护、账号可追溯、带出减少录入错误、保留手改灵活性。缺点：需新增一整套模块（类型/store/页面/菜单/迁移）
+- 方案 B：仅常量提取。实现路径：公司名/开户行/账号提为前端常量预填。优点：改动极小。缺点：无管理界面、无法维护多账户、停用/基本户概念缺失
+- 方案 C：档案+强制锁定。实现路径：同 A 但带出后不可改。优点：账号强管控。缺点：付款场景常有非默认账户出账，锁定不灵活
+推荐方案：方案 A，理由：与项目现有「档案+业务单据引用」模式一致（供应商档案→采购单），兼顾管控与灵活
+最终选定：方案 A + 三字段+管理字段（账户别名/是否基本户/状态/备注）（用户 2026-12-15 确认）
+
+改动范围：src/types/index.ts、src/mock/paymentAccountsMock.ts、src/store/useStore.ts、src/components/layout/Sidebar.tsx、src/App.tsx、src/pages/Basic/PaymentAccount.tsx、src/pages/Procurement/ContractPaymentRequestPage.tsx、src/pages/Procurement/NonContractPaymentPage.tsx、src/pages/Procurement/ExpenseReimbursementPage.tsx、src/constants/procurementHelp.ts
+不做什么：不加联行号；不改已有付款单数据结构（payAccountName 等字段沿用）；不新增收方向账户档案（对方收款信息仍在合同上维护）；费用报销不改结构仅带出户名
+
+执行记录：
+- 2026-12-15：方案 A/B/C 输出，用户确认方案 A + 三字段+管理字段，进入编码
+- 2026-12-15：编码完成（commit 1e9e307 功能 + 74a8cb1 changelog，12 文件 +610/-47，persist v42），tsc/build 通过，三通道部署完成（main 74a8cb1 直连 / gh-pages d71f258（顺带修复远程 gh-pages 连续 3 次空树问题、Pages 内容恢复）/ COS 140/140）
+
+改动清单：
+- src/types/index.ts — 修改 — 新增 IPaymentAccount 接口（三要素+别名/isPrimary/status/remark，注释含不加联行号口径）
+- src/mock/paymentAccountsMock.ts — 新增 — 演示数据 3 条（PAYACC-001 基本户工行会展支行 1901002109200000001 与付款演示单勾稽一致；002 建行启用；003 中行停用）
+- src/store/useStore.ts — 修改 — paymentAccounts/add/update/delete/setPrimary（setPrimary 全量重算 isPrimary）+ persist v42 迁移
+- src/components/layout/Sidebar.tsx — 修改 — 基础资料菜单加「付款账户管理」
+- src/App.tsx — 修改 — /basic/payment-account 路由
+- src/pages/Basic/PaymentAccount.tsx — 新增 — 管理页面（搜索[关键词/状态/账户类型]+汇总卡+DataTable+新增编辑 Modal[账号 6~32 位格式校验+设为基本户]+删除拦截）
+- src/pages/Procurement/ContractPaymentRequestPage.tsx — 修改 — openAdd 付款三要素默认带出基本户（可手改，未设置兜底公司名）
+- src/pages/Procurement/NonContractPaymentPage.tsx — 修改 — 选合同确认后付款三要素带出基本户
+- src/pages/Procurement/ExpenseReimbursementPage.tsx — 修改 — openAdd 出账户名带出基本户户名
+- src/constants/procurementHelp.ts — 修改 — 合同付款申请「付款银行账号」字段口径更新
+- src/constants/changelog.ts — 修改 — 12-15 追加付款账户管理条目（hash 1e9e307）
+- docs/requirements.md — 追加 — 本需求章节
+
+自检结果：
+- 已完成：拆解 4 项全部落地；基本户唯一性（setPrimary 全量重算）/基本户不可删/停用不参与带出拦截已实现；三处付款侧带出逻辑一致（启用态基本户 → 兜底公司名）；演示数据勾稽闭环（基本户三要素=付款演示单付款侧）；tsc/build 通过；三通道部署成功
+- 有遗漏：无
