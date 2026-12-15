@@ -1175,3 +1175,54 @@
 自检结果：
 - 已完成：拆解 5 项全部落地；tsc/build 通过；演示发票金额税额勾稽（25301100005555666677 含税 5000 = 4716.98 + 283.02，6% 价税分离）；三通道部署成功
 - 有遗漏：无
+
+---
+
+需求 #22：付款表单部门/经办人默认当前账户 + 部门清单统一 + 功能操作说明全覆盖
+提出日期：2026-12-15
+状态：已完成
+
+需求原文：
+> 你这些所有付款申请还款申请等，部门和经办人都是取当前账户的。不用再空置了。再坚持整个财务付款管理的功能，是否有BUG。处理完后，在各页面上补齐功能操作说明。（附新增借款申请弹窗截图：部门显示"请选择部门"空置）
+
+规范化描述：
+- 功能背景：付款/借款/还款等表单的部门与经办人字段初始空置（截图：借款申请部门下拉显示「请选择部门」），财务填写时每次都要手选；财务付款管理模块经 #18~#21 连续四轮改造，需要一次整体 BUG 排查；非合同付款/费用报销/借款/还款四页缺「功能操作说明」按钮
+- 核心诉求：①所有付款申请、借款、还款表单的部门与经办人默认取当前登录账户，不再空置；②整体检查财务付款管理模块是否有 BUG；③各页面补齐功能操作说明
+- 约束条件：合同付款选合同后仍由合同快照带出经办信息（可改）——不破坏既有带出逻辑；不改变审批流/核销等已验证正确的业务链路
+
+需求拆解：
+1. [部门/经办人默认取当前账户] — [功能优化] — [P0] — 验收标准：报销/合同付款新增时默认当前账户；借款/还款已默认生效 ✓
+2. [部门清单 BUG 修复] — [Bug修复] — [P0] — 验收标准：四处部门清单统一 14 项含综合管理部，默认值在下拉中正常显示 ✓
+3. [财务付款管理模块 BUG 排查] — [优化] — [P0] — 验收标准：核销分摊/金额校验/迁移顺序/勾稽逐块验证，缺陷清零 ✓
+4. [四页补功能操作说明] — [功能新增] — [P1] — 验收标准：非合同付款/费用报销/借款/还款挂 FeatureHelpButton，procurementHelp 新增 4 章节，7 页全覆盖 ✓
+
+方案对比与选型
+
+现状快照：已有 借款/还款 openAdd 已默认部门+经办人（但部门值不在下拉 options 显示空置）/ 不具备 报销与合同付款的默认值、统一部门清单、四页功能操作说明
+
+方案对比：
+- 方案 A：openAdd 默认值 + 部门清单逐页补齐 + procurementHelp 集中新增章节。实现路径：四处 EXPENSE_DEPARTMENTS 统一 14 项、两处 openAdd 补默认、procurementHelp 新增 4 章节+4 页挂按钮。优点：最小改动、不动业务链路、说明文案集中维护与 #18 惯例一致。缺点：部门常量仍四处重复（可后续重构）
+- 方案 B：部门常量抽取为全局共享模块。实现路径：新建 constants/departments.ts 四页引用。优点：彻底消除重复。缺点：涉及面广、超出本次范围
+
+推荐方案：方案 A，理由：最小改动直击根因、不动已验证正确的业务链路
+最终选定：方案 A（用户 2026-12-15 确认）
+
+改动范围：src/pages/Procurement/ContractPaymentRequestPage.tsx、src/pages/Procurement/ExpenseReimbursementPage.tsx、src/pages/Procurement/NonContractPaymentPage.tsx、src/pages/Finance/LoanRequestPage.tsx、src/pages/Finance/RepaymentRequestPage.tsx、src/constants/procurementHelp.ts、src/constants/changelog.ts
+不做什么：不改非合同付款表单结构（无部门/经办人输入项）、不改审批流/冲抵核销逻辑（已验证正确）、不抽取全局部门常量（后续重构另议）
+
+执行记录：
+- 2026-12-15：方案确认，用户选定方案 A（「确认执行」），进入编码
+- 2026-12-15：编码完成（8 文件 +160/-7），tsc + build 通过；三通道部署成功（main db77523 / gh-pages e374f2c / COS 140:140）
+
+改动清单：
+- src/pages/Procurement/ContractPaymentRequestPage.tsx — 修改 — 部门清单 14 项 + openAdd 经办部门/经办人默认当前账户
+- src/pages/Procurement/ExpenseReimbursementPage.tsx — 修改 — 部门清单去重补齐 14 项 + openAdd 部门默认当前账户 + 挂功能操作说明
+- src/pages/Finance/LoanRequestPage.tsx — 修改 — 部门清单补齐 14 项 + 挂功能操作说明
+- src/pages/Finance/RepaymentRequestPage.tsx — 修改 — 部门清单补齐 14 项 + 挂功能操作说明
+- src/pages/Procurement/NonContractPaymentPage.tsx — 修改 — 挂功能操作说明
+- src/constants/procurementHelp.ts — 修改 — 新增 nonContractPayment/expenseReimbursement/loanRequest/repaymentRequest 4 章节
+- src/constants/changelog.ts — 修改 — 追加需求 #22 条目（commit cfc406c）
+
+自检结果：
+- 已完成：拆解 4 项全部落地；BUG 根因（综合管理部不在 options）修复；报销清单「销售运营部」重复项顺带去重；模块排查其余链路验证无缺陷；tsc/build 通过；三通道部署成功
+- 有遗漏：无
