@@ -5,6 +5,7 @@ import type {
   AllowanceItem,
   GeneralExpenseItem,
 } from '@/types';
+import { ATT_DEMO_BX001 } from './invoiceDemoFiles';
 
 /**
  * 费用报销付款申请演示数据（一切数据皆有源）：
@@ -41,7 +42,7 @@ const ER_TRAVEL_01: ExpenseReimbursement = {
   allowanceItems: [al('AL-01', 100, 80, 3, 3, 1500)],
   generalItems: [ge('GE-01', '其他', false, 0, 1960, '机票保险费、市内打车')],
   totalAmount: 18810,
-  attachments: [], remark: '同行人员：张一、周刚；住宿为标准间两晚。',
+  attachments: ATT_DEMO_BX001, remark: '同行人员：张一、周刚；住宿为标准间两晚。',
   status: 'approved', payStatus: 'paid', payTime: '2026-12-11 10:00:00', payer: '财务主管-钱',
   approver: '财务主管-钱', approveTime: '2026-12-11 09:30:00', approveRemark: '同意报销，票据齐全。',
   createTime: '2026-12-10 14:33:00',

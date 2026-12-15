@@ -1761,8 +1761,22 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 42,
+      version: 43,
       migrate: (persistedState: any, version: number) => {
+        if (version < 43) {
+          // v42→v43：🆕 财务付款填写口径调整——付款申请「支出部门 expenseDepartment」改名「经办部门 handlingDepartment」
+          //（经办部门/经办人从所选合同带出可改）；「费用类型 expenseType」废止删除，旧单字段清理，禁止新旧混杂
+          if (Array.isArray(persistedState.paymentRequests)) {
+            persistedState.paymentRequests = (persistedState.paymentRequests as any[]).map((r: any) => {
+              if (!r || typeof r !== 'object') return r;
+              const next = { ...r };
+              if (next.expenseDepartment && !next.handlingDepartment) next.handlingDepartment = next.expenseDepartment;
+              delete next.expenseDepartment;
+              delete next.expenseType;
+              return next;
+            });
+          }
+        }
         if (version < 42) {
           // v41→v42：🆕 付款账户基本户管理上线——演示账户按 id 排重替换 mock 最新版
           //（基本户 PAYACC-001 三要素与付款申请演示单付款侧勾稽一致：长沙国际会展中心管理有限公司 / 工行会展支行 / 1901002109200000001）

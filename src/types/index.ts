@@ -2443,11 +2443,14 @@ export const PAYMENT_REQUEST_STATUS_LABELS: Record<PaymentRequestStatus, string>
   rejected: '已驳回',
 };
 
-/** 付款申请附件分类 */
-export type PaymentAttachmentType = 'payment_material';
+/** 付款申请附件分类：payment_material=付款说明材料（合同条款/进度单/结算单）；invoice_image=票据影像（图片）；invoice_pdf=发票 PDF；invoice_xml=发票 XML（数电票 PDF+XML 双格式归档） */
+export type PaymentAttachmentType = 'payment_material' | 'invoice_image' | 'invoice_pdf' | 'invoice_xml';
 
 export const PAYMENT_ATTACHMENT_TYPE_LABELS: Record<PaymentAttachmentType, string> = {
   payment_material: '付款说明材料',
+  invoice_image: '票据影像',
+  invoice_pdf: '发票 PDF',
+  invoice_xml: '发票 XML',
 };
 
 /** 付款申请附件条目（分类 + 文件，文件复用项目 Attachment idb 存储体系） */
@@ -2479,8 +2482,9 @@ export interface PaymentRequest {
   contractAmount: number;         // 合同金额（元）
   paidPercent?: number;           // 本次付款比例（%）：历史自办展付款申请（已下线）使用；合同付款申请金额直填不写入，仅旧单据展示
   requestAmount: number;          // 本次申请付款 = 合同金额 × 比例（元，自动计算）
-  expenseDepartment?: string;     // 支出部门
-  expenseType?: string;           // 费用类型
+  /** 🆕 经办信息：选合同后从合同台账 handlingDepartment/handler 带出快照（可改）；原「支出部门 expenseDepartment/费用类型 expenseType」已废止（2026-12-15 财务填写要求调整，persist v43 迁移） */
+  handlingDepartment?: string;    // 经办部门（从合同带出可改）
+  handler?: string;               // 经办人（从合同带出可改）
   /** 🆕 所属项目：选合同后从合同 projectName 带出快照（招采合同取关联需求项目，非招采/自办展手填），可编辑，非必填 */
   projectName?: string;
   summary?: string;               // 合同摘要
@@ -2662,6 +2666,8 @@ export interface NonContractPayment {
   payBankName?: string;              // 付款开户行（我方）
   payBankAccountNo?: string;         // 付款银行账号（我方出账）
   description?: string;              // 付款说明
+  /** 🆕 附件（付款说明材料/票据影像/发票 PDF+XML，2026-12-15 影像项上线；票据类文件汇入发票管理） */
+  attachments?: PaymentAttachment[];
   status: 'draft' | 'pending' | 'approved' | 'rejected';
   applicant?: string;
   createTime?: string;

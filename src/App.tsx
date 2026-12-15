@@ -15,6 +15,7 @@ import ServiceCategoryPage from "@/pages/Basic/ServiceCategory";
 import ServiceProductPage from "@/pages/Basic/ServiceProduct";
 import ServiceApplicationPage from "@/pages/Basic/ServiceApplication";
 import PaymentAccountPage from "@/pages/Basic/PaymentAccount";
+import InvoiceManagementPage from "@/pages/Finance/InvoiceManagementPage";
 import InboundPage from "@/pages/Inbound/InboundPage";
 import OutboundPage from "@/pages/Outbound/OutboundPage";
 import ReturnPage from "@/pages/Outbound/ReturnPage";
@@ -132,7 +133,8 @@ export default function App() {
           <Route path="basic/workorder-product-config" element={<WorkOrderProductConfigPage />} />
           <Route path="basic/service-category" element={<ServiceCategoryPage />} />
           <Route path="basic/service-product" element={<ServiceProductPage />} />
-          <Route path="basic/payment-account" element={<PaymentAccountPage />} />
+          <Route path="finance/payment-account" element={<PaymentAccountPage />} />
+          <Route path="finance/invoice-management" element={<InvoiceManagementPage />} />
           <Route path="basic/service-application" element={<ServiceApplicationPage />} />
 
           {/* 入库管理 */}

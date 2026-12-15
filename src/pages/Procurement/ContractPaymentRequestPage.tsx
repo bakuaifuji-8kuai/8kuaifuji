@@ -16,6 +16,7 @@ import type {
   PaymentRequest,
   PaymentRequestStatus,
   PaymentAttachment,
+  PaymentAttachmentType,
   Attachment,
   ContractLedger,
 } from '@/types';
@@ -65,6 +66,7 @@ export default function ContractPaymentRequestPage() {
   const updatePaymentRequest = useStore((s) => s.updatePaymentRequest);
   const deletePaymentRequest = useStore((s) => s.deletePaymentRequest);
   const contractLedgers = useStore((s) => s.contractLedgers);
+  const contractArchives = useStore((s) => s.contractArchives);
   const paymentAccounts = useStore((s) => s.paymentAccounts);
   const currentUser = useStore((s) => s.currentUser);
 
@@ -96,12 +98,12 @@ export default function ContractPaymentRequestPage() {
   // ========== 搜索筛选（字段尽量多：应用式） ==========
   const [f, setF] = useState({
     paymentNo: '', contractKw: '', nature: '', counterpartyKw: '',
-    expenseDepartment: '', status: '',
+    handlingDepartment: '', status: '',
     dateFrom: '', dateTo: '', amountMin: '', amountMax: '',
   });
   const [applied, setApplied] = useState<typeof f>({
     paymentNo: '', contractKw: '', nature: '', counterpartyKw: '',
-    expenseDepartment: '', status: '',
+    handlingDepartment: '', status: '',
     dateFrom: '', dateTo: '', amountMin: '', amountMax: '',
   });
 
@@ -121,7 +123,7 @@ export default function ContractPaymentRequestPage() {
           if (applied.nature === 'non_procurement' && nature !== 'non_procurement') return false;
         }
         if (applied.counterpartyKw && !(r.counterpartyName || '').includes(applied.counterpartyKw)) return false;
-        if (applied.expenseDepartment && r.expenseDepartment !== applied.expenseDepartment) return false;
+        if (applied.handlingDepartment && r.handlingDepartment !== applied.handlingDepartment) return false;
         if (applied.status && r.status !== applied.status) return false;
         const ct = (r.createTime || '').slice(0, 10);
         if (applied.dateFrom && ct < applied.dateFrom) return false;
@@ -196,7 +198,7 @@ export default function ContractPaymentRequestPage() {
     if (editing) return; // 详情/编辑态不允许换合同
     const c = payableContracts.find((x) => x.id === id);
     if (!c) {
-      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '', projectName: '' });
+      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '', projectName: '', handlingDepartment: '', handler: '' });
       return;
     }
     update({
@@ -211,6 +213,9 @@ export default function ContractPaymentRequestPage() {
       summary: c.mainContent || '',
       // 所属项目：从合同 projectName 带出（招采合同取关联需求项目；合同无值可手填）
       projectName: c.projectName || '',
+      // 经办信息：从合同台账带出可改（2026-12-15 财务填写口径）
+      handlingDepartment: c.handlingDepartment || '',
+      handler: c.handler || '',
       // 收款账户对公三要素：从合同「对方收款信息」带出（户名兜底取对方单位名；合同未填则本单手填）
       receiptAccountName: c.payeeAccountName || c.counterpartyName || '',
       receiptBankName: c.payeeBankName || '',
@@ -228,7 +233,15 @@ export default function ContractPaymentRequestPage() {
     update({ requestAmount: v === '' ? undefined : Number(v) });
   };
 
-  // ========== 发票登记（价税分离：税额 = 付款金额 ÷ (1+税率) × 税率，自动算出可手改） ==========
+  // ========== 发票登记（价税分离口径，2026-12-15 财务口径调整） ==========
+  // 专票：选税率自动算税额（税额 = 付款金额 ÷ (1+税率) × 税率），可手改
+  // 普票：税率禁用不可选（清空），税额纯手填，付款金额变化不自动重算
+  const handleInvoiceVat = (v: string) => {
+    if (v === '') update({ invoiceIsVat: undefined, invoiceTaxRate: undefined, invoiceTaxAmount: undefined });
+    else if (v === 'false') update({ invoiceIsVat: false, invoiceTaxRate: undefined });
+    else update({ invoiceIsVat: true });
+  };
+
   const handleInvoiceTaxRate = (v: string) => {
     const rate = v === '' ? undefined : Number(v);
     const amt = rate != null && form.requestAmount && form.requestAmount > 0
@@ -237,9 +250,13 @@ export default function ContractPaymentRequestPage() {
     update({ invoiceTaxRate: rate, invoiceTaxAmount: amt });
   };
 
-  /** 付款金额变化时按当前税率重算税额（税率未选则不动） */
+  /** 付款金额变化时按当前税率重算税额（普票不重算，税额手填；税率未选则不动） */
   const handleAmountWithInvoice = (v: string) => {
     const amount = v === '' ? undefined : Number(v);
+    if (form.invoiceIsVat === false) {
+      update({ requestAmount: amount });
+      return;
+    }
     const rate = form.invoiceTaxRate;
     const amt = rate != null && amount && amount > 0
       ? Math.round(amount / (1 + rate / 100) * (rate / 100) * 100) / 100
@@ -251,9 +268,10 @@ export default function ContractPaymentRequestPage() {
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    const cur = form.attachments || [];
-    if (cur.length + files.length > 5) {
-      alert('付款说明材料最多上传 5 个文件！');
+    // 上限只统计付款说明材料（票据类附件走操作项【影像】上传）
+    const materialCount = (form.attachments || []).filter((a) => a.type === 'payment_material').length;
+    if (materialCount + files.length > 5) {
+      alert('付款说明材料最多上传 5 个文件（票据类附件请在列表操作项【影像】上传）！');
       return;
     }
     const added: PaymentAttachment[] = Array.from(files).map((file) => ({
@@ -267,7 +285,7 @@ export default function ContractPaymentRequestPage() {
         uploadTime: new Date().toISOString().slice(0, 19),
       } as Attachment,
     }));
-    update({ attachments: [...cur, ...added] });
+    update({ attachments: [...(form.attachments || []), ...added] });
     e.target.value = '';
   };
 
@@ -276,6 +294,62 @@ export default function ContractPaymentRequestPage() {
   };
 
   const fmtSize = (bytes: number) => (bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / (1024 * 1024)).toFixed(1) + ' MB');
+
+  // ========== 操作项【影像】：票据附件管理（发票 PDF/XML 成对上传 + 票据影像；OCR 为演示占位） ==========
+  const [imageRow, setImageRow] = useState<PaymentRequest | null>(null);
+  const [imageUploadKind, setImageUploadKind] = useState<PaymentAttachmentType>('invoice_pdf');
+  const imageFileRef = useRef<HTMLInputElement | null>(null);
+  const MAX_INVOICE_FILES = 20;
+
+  const openImages = (row: PaymentRequest) => {
+    const latest = paymentRequests.find((x) => x.id === row.id) || row;
+    setImageRow(latest);
+    setImageUploadKind('invoice_pdf');
+  };
+
+  const imageKindAccept = (kind: PaymentAttachmentType) =>
+    kind === 'invoice_pdf' ? '.pdf' : kind === 'invoice_xml' ? '.xml' : 'image/*';
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || !imageRow) return;
+    const cur = imageRow.attachments || [];
+    if (cur.length + files.length > MAX_INVOICE_FILES) { alert(`票据附件最多上传 ${MAX_INVOICE_FILES} 个文件！`); return; }
+    const added: PaymentAttachment[] = Array.from(files).map((file) => ({
+      type: imageUploadKind,
+      file: {
+        id: 'ATT' + Date.now() + Math.random().toString(36).slice(2, 6),
+        fileName: file.name,
+        filePath: URL.createObjectURL(file),
+        fileSize: file.size,
+        fileType: file.type,
+        uploadTime: new Date().toISOString().slice(0, 19),
+      } as Attachment,
+    }));
+    const next = [...cur, ...added];
+    updatePaymentRequest(imageRow.id, { attachments: next });
+    setImageRow({ ...imageRow, attachments: next });
+    if (imageUploadKind === 'invoice_pdf') {
+      alert('发票 PDF 已上传。数电票归档要求 PDF 与 XML 成对上传，请继续上传对应的发票 XML 文件！');
+    }
+    e.target.value = '';
+  };
+
+  const removeImageFile = (fileId: string) => {
+    if (!imageRow) return;
+    const next = (imageRow.attachments || []).filter((a) => a.file.id !== fileId);
+    updatePaymentRequest(imageRow.id, { attachments: next });
+    setImageRow({ ...imageRow, attachments: next });
+  };
+
+  /** OCR 识别：演示占位，不实现真实识别 */
+  const handleOcr = () => {
+    alert('演示版未接入 OCR 识别能力：实际系统将对票据影像自动识别票面要素（发票号码/开票日期/价税合计等）并回填发票登记。');
+  };
+
+  /** 影像弹窗内按类别分组 */
+  const imagesByKind = (kind: PaymentAttachmentType) =>
+    (imageRow?.attachments || []).filter((a) => a.type === kind);
 
   // ========== 保存（草稿 / 提交审批） ==========
   const save = (submit: boolean) => {
@@ -426,7 +500,7 @@ export default function ContractPaymentRequestPage() {
         return <span className="block max-w-[170px] truncate text-xs text-slate-600" title={full}>{brief || '-'}</span>;
       },
     },
-    { key: 'expenseDepartment', title: '支出部门', width: '90px' },
+    { key: 'handlingDepartment', title: '经办部门', width: '90px' },
     { key: 'applicant', title: '申请人', width: '90px' },
     { key: 'createTime', title: '申请时间', width: '160px' },
     {
@@ -434,27 +508,33 @@ export default function ContractPaymentRequestPage() {
       render: (r) => <Badge variant={STATUS_BADGE[r.status]}>{PAYMENT_REQUEST_STATUS_LABELS[r.status]}</Badge>,
     },
     {
-      key: 'action', title: '操作', width: '200px', fixed: 'right',
-      render: (r) => (
-        <div className="flex items-center gap-1 whitespace-nowrap">
-          {r.status === 'draft' && (
-            <>
-              <TextButton onClick={() => openEdit(r)}>编辑</TextButton>
-              <TextButton onClick={() => handleSubmit(r)}>提交</TextButton>
-            </>
-          )}
-          {r.status === 'pending' && (
-            <>
-              <TextButton onClick={() => openApprove(r, 'approved')} className="text-emerald-600 hover:text-emerald-700">通过</TextButton>
-              <TextButton onClick={() => openApprove(r, 'rejected')} className="text-red-500 hover:text-red-600">驳回</TextButton>
-            </>
-          )}
-          <TextButton onClick={() => openDetail(r)}>详情</TextButton>
-          {(r.status === 'draft' || r.status === 'rejected') && (
-            <TextButton onClick={() => handleDelete(r)} className="text-red-500 hover:text-red-600">删除</TextButton>
-          )}
-        </div>
-      ),
+      key: 'action', title: '操作', width: '250px', fixed: 'right',
+      render: (r) => {
+        const imgCount = (r.attachments || []).filter((a) => a.type !== 'payment_material').length;
+        return (
+          <div className="flex items-center gap-1 whitespace-nowrap">
+            <TextButton onClick={() => openImages(r)}>
+              影像{imgCount > 0 ? `(${imgCount})` : ''}
+            </TextButton>
+            {r.status === 'draft' && (
+              <>
+                <TextButton onClick={() => openEdit(r)}>编辑</TextButton>
+                <TextButton onClick={() => handleSubmit(r)}>提交</TextButton>
+              </>
+            )}
+            {r.status === 'pending' && (
+              <>
+                <TextButton onClick={() => openApprove(r, 'approved')} className="text-emerald-600 hover:text-emerald-700">通过</TextButton>
+                <TextButton onClick={() => openApprove(r, 'rejected')} className="text-red-500 hover:text-red-600">驳回</TextButton>
+              </>
+            )}
+            <TextButton onClick={() => openDetail(r)}>详情</TextButton>
+            {(r.status === 'draft' || r.status === 'rejected') && (
+              <TextButton onClick={() => handleDelete(r)} className="text-red-500 hover:text-red-600">删除</TextButton>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -488,7 +568,7 @@ export default function ContractPaymentRequestPage() {
         <SearchBar
           onSearch={() => setApplied({ ...f })}
           onReset={() => {
-            const empty = { paymentNo: '', contractKw: '', nature: '', counterpartyKw: '', expenseDepartment: '', status: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '' };
+            const empty = { paymentNo: '', contractKw: '', nature: '', counterpartyKw: '', handlingDepartment: '', status: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '' };
             setF(empty); setApplied(empty);
           }}
         >
@@ -504,7 +584,7 @@ export default function ContractPaymentRequestPage() {
           />
           <SearchField label="供应商单位" placeholder="供应商名称" value={f.counterpartyKw} onChange={(v) => setF({ ...f, counterpartyKw: v })} />
           <SearchField
-            label="支出部门" type="select" value={f.expenseDepartment} onChange={(v) => setF({ ...f, expenseDepartment: v })}
+            label="经办部门" type="select" value={f.handlingDepartment} onChange={(v) => setF({ ...f, handlingDepartment: v })}
             options={EXPENSE_DEPARTMENTS.map((d) => ({ value: d, label: d }))}
           />
           <SearchField
@@ -600,6 +680,33 @@ export default function ContractPaymentRequestPage() {
                       </div>
                     </div>
                   )}
+                  {/* 合同归档影像：从合同归档记录自动带出（便于付款审核时查看合同原件影像） */}
+                  {form.contractId && (() => {
+                    const archiveFiles = contractArchives
+                      .filter((a) => a.status === 'approved' && (a.contractIds || []).includes(form.contractId))
+                      .flatMap((a) => a.attachments || []);
+                    return (
+                      <div className="mt-2 rounded-lg border border-violet-200 bg-violet-50/40 px-4 py-3">
+                        <div className="text-sm font-semibold text-violet-700 mb-2">🗂 合同归档影像（自动从合同归档带出，点击查看）</div>
+                        {archiveFiles.length === 0 ? (
+                          <div className="text-xs text-slate-400">该合同暂无归档影像（合同归档审批通过后自动带出显示）</div>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {archiveFiles.map((f) => (
+                              <button
+                                key={f.id}
+                                onClick={() => window.open(f.filePath, '_blank')}
+                                className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-violet-200 text-xs text-violet-700 hover:border-violet-400 hover:text-violet-600 transition-colors"
+                                title="点击查看"
+                              >
+                                📄 {f.fileName}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </>
               );
             })()}
@@ -615,6 +722,90 @@ export default function ContractPaymentRequestPage() {
               const remaining = form.contractAmount != null ? form.contractAmount - committed - (form.requestAmount || 0) : undefined;
               return (
                 <div className="grid grid-cols-3 gap-4">
+                  {/* 经办信息（置顶，2026-12-15 财务填写口径：从合同带出可改） */}
+                  <Select
+                    label="经办部门（从合同带出可改）"
+                    value={form.handlingDepartment || ''}
+                    onChange={(e) => update({ handlingDepartment: e.target.value || undefined })}
+                    disabled={isDetail}
+                    options={[
+                      { value: '', label: '请选择' },
+                      ...EXPENSE_DEPARTMENTS.map((d) => ({ value: d, label: d })),
+                    ]}
+                  />
+                  <Input
+                    label="经办人（从合同带出可改）"
+                    value={form.handler || ''}
+                    onChange={(e) => update({ handler: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="经办人姓名"
+                  />
+                  <Input
+                    label="所属项目"
+                    value={form.projectName || ''}
+                    onChange={(e) => update({ projectName: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="选合同后自动带出，合同未填可手动填写（选填）"
+                  />
+                  <Input
+                    label="收款户名（对方）"
+                    value={form.receiptAccountName || ''}
+                    onChange={(e) => update({ receiptAccountName: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="对公户名，选合同后自动带出可改"
+                  />
+                  <Input
+                    label="收款开户行"
+                    value={form.receiptBankName || ''}
+                    onChange={(e) => update({ receiptBankName: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="对方开户行（含支行），自动带出可改"
+                  />
+                  <Input
+                    label="收款银行账号"
+                    value={form.receiptBankAccountNo || ''}
+                    onChange={(e) => update({ receiptBankAccountNo: e.target.value || undefined })}
+                    disabled={isDetail}
+                    placeholder="对方对公账号，自动带出可改"
+                  />
+                  {/* 付款账户：从基础资料·付款账户管理下拉选择（不可手输），三要素带出只读展示 */}
+                  <div className="col-span-3">
+                    <Select
+                      label="付款账户（我方出账，从「财务付款管理 > 付款账户管理」选择）"
+                      value={paymentAccounts.find((a) => a.bankAccountNo === form.payBankAccountNo)?.id || ''}
+                      onChange={(e) => {
+                        const acc = paymentAccounts.find((a) => a.id === e.target.value);
+                        if (acc) update({ payAccountName: acc.accountName, payBankName: acc.bankName, payBankAccountNo: acc.bankAccountNo });
+                        else update({ payAccountName: undefined, payBankName: undefined, payBankAccountNo: undefined });
+                      }}
+                      disabled={isDetail}
+                      options={[
+                        { value: '', label: '请选择付款账户（仅启用账户）' },
+                        ...paymentAccounts
+                          .filter((a) => (a.status || 'active') === 'active')
+                          .map((a) => ({ value: a.id, label: `${a.alias ? a.alias + ' · ' : ''}${a.bankName}（${a.bankAccountNo}）` })),
+                      ]}
+                    />
+                  </div>
+                  <Input
+                    label="付款户名（我方出账）"
+                    value={form.payAccountName || ''}
+                    disabled
+                    placeholder="选择付款账户后自动带出"
+                  />
+                  <Input
+                    label="付款开户行（我方）"
+                    value={form.payBankName || ''}
+                    disabled
+                    placeholder="选择付款账户后自动带出"
+                  />
+                  <Input
+                    label="付款银行账号（我方出账）"
+                    value={form.payBankAccountNo || ''}
+                    disabled
+                    placeholder="选择付款账户后自动带出"
+                  />
+                  {/* 金额与税额（下部相邻，2026-12-15 财务填写口径） */}
                   <div className="space-y-1">
                     <label className="block text-sm font-medium text-slate-700">本次付款金额（元）<span className="text-red-500">*</span></label>
                     <input
@@ -640,84 +831,24 @@ export default function ContractPaymentRequestPage() {
                         : '-'}
                     </div>
                   </div>
-                  <Input
-                    label="收款户名（对方）"
-                    value={form.receiptAccountName || ''}
-                    onChange={(e) => update({ receiptAccountName: e.target.value || undefined })}
-                    disabled={isDetail}
-                    placeholder="对公户名，选合同后自动带出可改"
-                  />
-                  <Input
-                    label="收款开户行"
-                    value={form.receiptBankName || ''}
-                    onChange={(e) => update({ receiptBankName: e.target.value || undefined })}
-                    disabled={isDetail}
-                    placeholder="对方开户行（含支行），自动带出可改"
-                  />
-                  <Input
-                    label="收款银行账号"
-                    value={form.receiptBankAccountNo || ''}
-                    onChange={(e) => update({ receiptBankAccountNo: e.target.value || undefined })}
-                    disabled={isDetail}
-                    placeholder="对方对公账号，自动带出可改"
-                  />
-                  <Input
-                    label="付款户名（我方出账）"
-                    value={form.payAccountName || ''}
-                    onChange={(e) => update({ payAccountName: e.target.value || undefined })}
-                    disabled={isDetail}
-                    placeholder="我方出账户名"
-                  />
-                  <Input
-                    label="付款开户行（我方）"
-                    value={form.payBankName || ''}
-                    onChange={(e) => update({ payBankName: e.target.value || undefined })}
-                    disabled={isDetail}
-                    placeholder="我方出账开户行（含支行）"
-                  />
-                  <Input
-                    label="付款银行账号（我方出账）"
-                    value={form.payBankAccountNo || ''}
-                    onChange={(e) => update({ payBankAccountNo: e.target.value || undefined })}
-                    disabled={isDetail}
-                    placeholder="我方出账银行账号"
-                  />
-                  <Select
-                    label="支出部门"
-                    value={form.expenseDepartment || ''}
-                    onChange={(e) => update({ expenseDepartment: e.target.value || undefined })}
-                    disabled={isDetail}
-                    options={[
-                      { value: '', label: '请选择' },
-                      ...EXPENSE_DEPARTMENTS.map((d) => ({ value: d, label: d })),
-                    ]}
-                  />
-                  <Input label="费用类型" value={form.expenseType || ''} onChange={(e) => update({ expenseType: e.target.value })} disabled={isDetail} placeholder="如：服务费" />
-                  <Input
-                    label="所属项目"
-                    value={form.projectName || ''}
-                    onChange={(e) => update({ projectName: e.target.value || undefined })}
-                    disabled={isDetail}
-                    placeholder="选合同后自动带出，合同未填可手动填写（选填）"
-                  />
                   <Select
                     label="是否增值税专用发票"
                     value={form.invoiceIsVat == null ? '' : String(form.invoiceIsVat)}
-                    onChange={(e) => update({ invoiceIsVat: e.target.value === '' ? undefined : e.target.value === 'true' })}
+                    onChange={(e) => handleInvoiceVat(e.target.value)}
                     disabled={isDetail}
                     options={[
                       { value: '', label: '请选择' },
-                      { value: 'true', label: '是' },
-                      { value: 'false', label: '否' },
+                      { value: 'true', label: '是（专票）' },
+                      { value: 'false', label: '否（普票）' },
                     ]}
                   />
                   <Select
-                    label="税率（%）"
+                    label={form.invoiceIsVat === false ? '税率（%）— 普票不可选' : '税率（%）'}
                     value={form.invoiceTaxRate == null ? '' : String(form.invoiceTaxRate)}
                     onChange={(e) => handleInvoiceTaxRate(e.target.value)}
-                    disabled={isDetail}
+                    disabled={isDetail || form.invoiceIsVat === false}
                     options={[
-                      { value: '', label: '请选择' },
+                      { value: '', label: form.invoiceIsVat === false ? '普票不选税率' : '请选择' },
                       { value: '13', label: '13%' },
                       { value: '9', label: '9%' },
                       { value: '6', label: '6%' },
@@ -731,12 +862,16 @@ export default function ContractPaymentRequestPage() {
                     value={form.invoiceTaxAmount == null ? '' : String(form.invoiceTaxAmount)}
                     onChange={(e) => update({ invoiceTaxAmount: e.target.value === '' ? undefined : Number(e.target.value) })}
                     disabled={isDetail}
-                    placeholder="选税率后按价税分离自动算出，可修改"
+                    placeholder={form.invoiceIsVat === false ? '普票税额请手动填写' : '专票选税率后按价税分离自动算出，可修改'}
                   />
-                  <div>
+                  {form.invoiceIsVat === false && (
+                    <div className="col-span-3 -mt-2 text-xs text-amber-600">普通发票：税率不可选，税额请按票面手动填写（不自动计算）。</div>
+                  )}
+                  <div className="col-span-3">
                     <label className="block text-sm font-medium text-slate-700">付款说明材料</label>
-                    <div className="h-9 px-3 flex items-center border border-slate-200 rounded-lg bg-slate-50 text-xs text-slate-500">
-                      在下方附件区上传（合同扫描件、进度确认单、结算单等）
+                    <div className="px-3 py-2 border border-amber-200 rounded-lg bg-amber-50/60 text-xs text-amber-700 leading-relaxed">
+                      合同扫描件、进度确认单、结算单等证明材料在下方附件区上传（最多 5 个）；
+                      <b>票据类附件（发票 PDF / 发票 XML / 票据影像）请保存单据后在列表操作项点【影像】上传</b>，发票需 PDF + XML 成对上传，上传后汇入「财务付款管理 &gt; 发票管理」。
                     </div>
                   </div>
                   <div className="col-span-3">
@@ -769,14 +904,15 @@ export default function ContractPaymentRequestPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {/* 行1：付款说明材料（可上传/删除） */}
                   <tr className="border-t border-slate-100">
                     <td className="px-3 py-2 font-medium text-slate-700">{PAYMENT_ATTACHMENT_TYPE_LABELS.payment_material}</td>
                     <td className="px-3 py-2">
-                      {(form.attachments || []).length === 0 ? (
+                      {(form.attachments || []).filter((a) => a.type === 'payment_material').length === 0 ? (
                         <span className="text-slate-400">-</span>
                       ) : (
                         <div className="flex flex-wrap gap-2">
-                          {(form.attachments || []).map((a) => (
+                          {(form.attachments || []).filter((a) => a.type === 'payment_material').map((a) => (
                             <span key={a.file.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-indigo-50 border border-indigo-100 text-xs text-indigo-700">
                               📄 {a.file.fileName}（{fmtSize(a.file.fileSize)}）
                               {!isDetail && (
@@ -805,11 +941,38 @@ export default function ContractPaymentRequestPage() {
                       {isDetail && <span className="text-slate-300 text-xs">只读</span>}
                     </td>
                   </tr>
+                  {/* 行2~4：票据类附件（发票 PDF/XML/影像）——只读展示，上传走操作项【影像】 */}
+                  {(['invoice_pdf', 'invoice_xml', 'invoice_image'] as PaymentAttachmentType[]).map((kind) => (
+                    <tr key={kind} className="border-t border-slate-100">
+                      <td className="px-3 py-2 font-medium text-slate-700">{PAYMENT_ATTACHMENT_TYPE_LABELS[kind]}</td>
+                      <td className="px-3 py-2">
+                        {(form.attachments || []).filter((a) => a.type === kind).length === 0 ? (
+                          <span className="text-xs text-slate-400">未上传（请在列表操作项【影像】上传{kind !== 'invoice_image' ? '，PDF 与 XML 需成对' : ''}）</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {(form.attachments || []).filter((a) => a.type === kind).map((a) => (
+                              <button
+                                key={a.file.id}
+                                onClick={() => window.open(a.file.filePath, '_blank')}
+                                className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition-colors"
+                                title="点击查看"
+                              >
+                                {kind === 'invoice_image' ? '🖼' : '📄'} {a.file.fileName}（{fmtSize(a.file.fileSize)}）
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        <span className="text-slate-300 text-xs">影像项管理</span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
             <div className="mt-1.5 text-xs text-slate-400">
-              付款说明材料：合同付款条款扫描件、进度确认单、结算单、验收资料等证明材料，最多 5 个；文件保存在浏览器本地（演示原型）
+              付款说明材料：合同付款条款扫描件、进度确认单、结算单等证明材料，最多 5 个；票据类附件（发票 PDF/XML/影像）在列表操作项【影像】上传，保存后自动汇入「发票管理」；文件保存在浏览器本地（演示原型）
             </div>
           </div>
 
@@ -879,6 +1042,94 @@ export default function ContractPaymentRequestPage() {
                 placeholder={approveAction === 'approved' ? '同意支付（可填写付款安排）' : '请填写驳回原因'}
               />
             </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* 影像弹窗（操作项【影像】）：票据附件上传/查看，发票 PDF+XML 成对，OCR 演示占位 */}
+      <Modal
+        open={!!imageRow}
+        onClose={() => setImageRow(null)}
+        title={imageRow ? `票据影像 · ${imageRow.paymentNo}` : '票据影像'}
+        size="max-w-3xl"
+        footer={
+          <div className="flex justify-between items-center w-full">
+            <span className="text-xs text-slate-400">
+              发票需 PDF + XML 成对上传；文件保存在浏览器本地（演示原型），PDF/XML/影像保存后自动汇入「发票管理」
+            </span>
+            <DefaultButton onClick={() => setImageRow(null)}>关闭</DefaultButton>
+          </div>
+        }
+      >
+        {imageRow && (
+          <div className="space-y-4">
+            {/* 上传区 */}
+            <div className="rounded-lg border border-slate-200 px-4 py-3">
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+                <div className="text-sm font-semibold text-slate-700">上传票据文件</div>
+                <TextButton onClick={handleOcr} className="text-violet-600 hover:text-violet-700">🔍 OCR 识别（演示占位）</TextButton>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {(['invoice_pdf', 'invoice_xml', 'invoice_image'] as PaymentAttachmentType[]).map((kind) => (
+                  <button
+                    key={kind}
+                    onClick={() => setImageUploadKind(kind)}
+                    className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${imageUploadKind === kind ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                  >
+                    {PAYMENT_ATTACHMENT_TYPE_LABELS[kind]}
+                  </button>
+                ))}
+                <button
+                  onClick={() => imageFileRef.current?.click()}
+                  className="px-3 py-1.5 rounded-lg text-sm bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-sm"
+                >
+                  ⬆ 上传{PAYMENT_ATTACHMENT_TYPE_LABELS[imageUploadKind]}
+                </button>
+                <input
+                  ref={imageFileRef} type="file" multiple className="hidden"
+                  accept={imageKindAccept(imageUploadKind)}
+                  onChange={handleImageUpload}
+                />
+                <span className="text-xs text-slate-400">
+                  已传 {((imageRow.attachments || []).filter((a) => a.type !== 'payment_material')).length}/{MAX_INVOICE_FILES} 个（最多 {MAX_INVOICE_FILES}）
+                </span>
+              </div>
+              {imageUploadKind === 'invoice_pdf' && (
+                <div className="mt-2 text-xs text-amber-600">提示：数电票归档要求 PDF 与 XML 成对上传，上传 PDF 后请继续上传对应 XML 文件。</div>
+              )}
+            </div>
+
+            {/* 已传文件分组列表 */}
+            {(['invoice_pdf', 'invoice_xml', 'invoice_image'] as PaymentAttachmentType[]).map((kind) => {
+              const list = imagesByKind(kind);
+              const pdfCount = imagesByKind('invoice_pdf').length;
+              const xmlCount = imagesByKind('invoice_xml').length;
+              return (
+                <div key={kind}>
+                  <div className="text-sm font-medium text-slate-700 mb-1.5">
+                    {PAYMENT_ATTACHMENT_TYPE_LABELS[kind]}
+                    <span className="ml-1.5 text-xs text-slate-400">（{list.length}）</span>
+                    {kind === 'invoice_xml' && pdfCount !== xmlCount && (
+                      <span className="ml-2 text-xs text-amber-600">⚠ PDF（{pdfCount}）与 XML（{xmlCount}）数量不一致，请核对成对上传</span>
+                    )}
+                  </div>
+                  {list.length === 0 ? (
+                    <div className="text-xs text-slate-400 px-1">未上传</div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {list.map((a) => (
+                        <span key={a.file.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                          <button onClick={() => window.open(a.file.filePath, '_blank')} className="hover:text-indigo-600 hover:underline" title="点击查看">
+                            {kind === 'invoice_image' ? '🖼' : '📄'} {a.file.fileName}（{fmtSize(a.file.fileSize)}）
+                          </button>
+                          <button onClick={() => removeImageFile(a.file.id)} className="text-red-400 hover:text-red-600">✕</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </Modal>

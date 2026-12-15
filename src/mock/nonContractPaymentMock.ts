@@ -1,4 +1,5 @@
 import type { NonContractPayment } from '@/types';
+import { ATT_DEMO_NHT001 } from './invoiceDemoFiles';
 
 /**
  * 非合同付款申请演示数据（一切数据皆有源）：
@@ -23,6 +24,7 @@ export const MOCK_NON_CONTRACT_PAYMENTS: NonContractPayment[] = [
     payAccountName: '长沙国际会展中心管理有限公司', payBankName: '中国工商银行长沙会展支行', payBankAccountNo: '1901002109200000001',
     receiptAccountName: '长沙橙果会展有限公司', receiptBankName: '中国建设银行长沙湘江支行', receiptBankAccountNo: '4300150119201128002',
     description: '展会主场配套服务合同已到期且履约完毕，按合同约定退还收取的履约保证金贰万元整。',
+    attachments: ATT_DEMO_NHT001,
     status: 'approved', applicant: '测试用户', createTime: '2026-12-10 10:00:00',
     approver: '财务主管-钱', approveTime: '2026-12-11 09:30:00', approveRemark: '合同履约完毕，同意退还保证金。',
   },

@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   Boxes, ArrowDownToLine, ArrowUpFromLine, Package, FileText, ChevronRight, Warehouse, RotateCcw, AlertTriangle,
   ClipboardList, Users, FileCheck, ShoppingCart, CheckSquare, ArrowRightLeft, LayoutGrid, Workflow, Award, GitBranch,
-  UserCog, ReceiptText, Wallet
+  UserCog, ReceiptText, Wallet, CreditCard, FileImage
 } from 'lucide-react';
 
 interface MenuChild {
@@ -70,9 +70,6 @@ const menuItems: MenuItem[] = [
         { title: '合同履约评估', path: '/procurement/contract-performance' },
         { title: '履约评估记录', path: '/procurement/contract-eval-record' },
       ]},
-      { title: '合同付款申请', path: '/procurement/contract-payment-request', icon: ReceiptText },
-      { title: '非合同付款申请', path: '/procurement/non-contract-payment', icon: RotateCcw },
-      { title: '费用报销付款申请', path: '/procurement/expense-reimbursement', icon: Wallet },
       { title: '招采订单管理', path: '/procurement/contract-purchase-order' },
       { title: '供应商管理', path: '/procurement/supplier-group', children: [
         { title: '供应商列表', path: '/procurement/supplier' },
@@ -86,6 +83,17 @@ const menuItems: MenuItem[] = [
       { title: '招采项目验收', path: '/procurement/inspection' },
       { title: '网站信息报送审核发布', path: '/procurement/website-info', visible: false },
       { title: '审批流程配置', path: '/procurement/approval-flow', visible: false },
+    ],
+  },
+  {
+    title: '财务付款管理',
+    icon: Wallet,
+    children: [
+      { title: '合同付款申请', path: '/procurement/contract-payment-request', icon: ReceiptText },
+      { title: '非合同付款申请', path: '/procurement/non-contract-payment', icon: RotateCcw },
+      { title: '费用报销付款申请', path: '/procurement/expense-reimbursement', icon: Wallet },
+      { title: '发票管理', path: '/finance/invoice-management', icon: FileImage },
+      { title: '付款账户管理', path: '/finance/payment-account', icon: CreditCard },
     ],
   },
   {
@@ -161,7 +169,6 @@ const menuItems: MenuItem[] = [
       { title: '作业项物资配置', path: '/basic/workorder-product-config' },
       { title: '服务分类', path: '/basic/service-category' },
       { title: '服务档案', path: '/basic/service-product' },
-      { title: '付款账户管理', path: '/basic/payment-account' },
       { title: '服务申请审批', path: '/basic/service-application' },
     ],
   },

@@ -19,11 +19,13 @@ import type {
   AllowanceItem,
   GeneralExpenseItem,
   PaymentAttachment,
+  PaymentAttachmentType,
   Attachment,
 } from '@/types';
 import {
   REIMBURSE_TYPE_LABELS,
   REIMBURSE_STATUS_LABELS,
+  PAYMENT_ATTACHMENT_TYPE_LABELS,
 } from '@/types';
 
 /**
@@ -243,9 +245,10 @@ export default function ExpenseReimbursementPage() {
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    const cur = form.attachments || [];
-    if (cur.length + files.length > 10) {
-      alert('报销附件最多上传 10 个文件！');
+    // 上限只统计报销附件（票据类附件走操作项【影像】上传）
+    const materialCount = (form.attachments || []).filter((a) => a.type === 'payment_material').length;
+    if (materialCount + files.length > 10) {
+      alert('报销附件最多上传 10 个文件（票据类附件请在列表操作项【影像】上传）！');
       return;
     }
     const added: PaymentAttachment[] = Array.from(files).map((file) => ({
@@ -259,11 +262,65 @@ export default function ExpenseReimbursementPage() {
         uploadTime: new Date().toISOString().slice(0, 19),
       } as Attachment,
     }));
-    update({ attachments: [...cur, ...added] });
+    update({ attachments: [...(form.attachments || []), ...added] });
     e.target.value = '';
   };
 
   const fmtSize = (bytes: number) => (bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / (1024 * 1024)).toFixed(1) + ' MB');
+
+  // ===== 操作项【影像】：票据附件管理（发票 PDF/XML 成对上传 + 票据影像；OCR 为演示占位） =====
+  const [imageRow, setImageRow] = useState<ExpenseReimbursement | null>(null);
+  const [imageUploadKind, setImageUploadKind] = useState<PaymentAttachmentType>('invoice_pdf');
+  const imageFileRef = useRef<HTMLInputElement | null>(null);
+  const MAX_INVOICE_FILES = 20;
+
+  const openImages = (row: ExpenseReimbursement) => {
+    const latest = expenseReimbursements.find((x) => x.id === row.id) || row;
+    setImageRow(latest);
+    setImageUploadKind('invoice_pdf');
+  };
+
+  const imageKindAccept = (kind: PaymentAttachmentType) =>
+    kind === 'invoice_pdf' ? '.pdf' : kind === 'invoice_xml' ? '.xml' : 'image/*';
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || !imageRow) return;
+    const cur = imageRow.attachments || [];
+    if (cur.length + files.length > MAX_INVOICE_FILES) { alert(`票据附件最多上传 ${MAX_INVOICE_FILES} 个文件！`); return; }
+    const added: PaymentAttachment[] = Array.from(files).map((file) => ({
+      type: imageUploadKind,
+      file: {
+        id: 'ATT' + Date.now() + Math.random().toString(36).slice(2, 6),
+        fileName: file.name,
+        filePath: URL.createObjectURL(file),
+        fileSize: file.size,
+        fileType: file.type,
+        uploadTime: new Date().toISOString().slice(0, 19),
+      } as Attachment,
+    }));
+    const next = [...cur, ...added];
+    updateExpenseReimbursement(imageRow.id, { attachments: next });
+    setImageRow({ ...imageRow, attachments: next });
+    if (imageUploadKind === 'invoice_pdf') {
+      alert('发票 PDF 已上传。数电票归档要求 PDF 与 XML 成对上传，请继续上传对应的发票 XML 文件！');
+    }
+    e.target.value = '';
+  };
+
+  const removeImageFile = (fileId: string) => {
+    if (!imageRow) return;
+    const next = (imageRow.attachments || []).filter((a) => a.file.id !== fileId);
+    updateExpenseReimbursement(imageRow.id, { attachments: next });
+    setImageRow({ ...imageRow, attachments: next });
+  };
+
+  const handleOcr = () => {
+    alert('演示版未接入 OCR 识别能力：实际系统将对票据影像自动识别票面要素（发票号码/开票日期/价税合计等）。');
+  };
+
+  const imagesByKind = (kind: PaymentAttachmentType) =>
+    (imageRow?.attachments || []).filter((a) => a.type === kind);
 
   // ===== 保存（草稿 / 提交审批） =====
   const save = (submit: boolean) => {
@@ -390,30 +447,36 @@ export default function ExpenseReimbursementPage() {
       render: (r) => <Badge variant={STATUS_BADGE[r.status]}>{REIMBURSE_STATUS_LABELS[r.status]}</Badge>,
     },
     {
-      key: 'action', title: '操作', width: '200px', fixed: 'right',
-      render: (r) => (
-        <div className="flex items-center gap-1 whitespace-nowrap">
-          {r.status === 'draft' && (
-            <>
-              <TextButton onClick={() => openEdit(r)}>编辑</TextButton>
-              <TextButton onClick={() => handleSubmit(r)}>提交</TextButton>
-            </>
-          )}
-          {r.status === 'pending' && (
-            <>
-              <TextButton onClick={() => openApprove(r, 'approved')} className="text-emerald-600 hover:text-emerald-700">通过</TextButton>
-              <TextButton onClick={() => openApprove(r, 'rejected')} className="text-red-500 hover:text-red-600">驳回</TextButton>
-            </>
-          )}
-          <TextButton onClick={() => openDetail(r)}>详情</TextButton>
-          {r.status === 'approved' && (r.payStatus || 'unpaid') === 'unpaid' && (
-            <TextButton onClick={() => markPaid(r)} className="text-emerald-600 hover:text-emerald-700">付款</TextButton>
-          )}
-          {(r.status === 'draft' || r.status === 'rejected') && (
-            <TextButton onClick={() => handleDelete(r)} className="text-red-500 hover:text-red-600">删除</TextButton>
-          )}
-        </div>
-      ),
+      key: 'action', title: '操作', width: '260px', fixed: 'right',
+      render: (r) => {
+        const imgCount = (r.attachments || []).filter((a) => a.type !== 'payment_material').length;
+        return (
+          <div className="flex items-center gap-1 whitespace-nowrap">
+            <TextButton onClick={() => openImages(r)}>
+              影像{imgCount > 0 ? `(${imgCount})` : ''}
+            </TextButton>
+            {r.status === 'draft' && (
+              <>
+                <TextButton onClick={() => openEdit(r)}>编辑</TextButton>
+                <TextButton onClick={() => handleSubmit(r)}>提交</TextButton>
+              </>
+            )}
+            {r.status === 'pending' && (
+              <>
+                <TextButton onClick={() => openApprove(r, 'approved')} className="text-emerald-600 hover:text-emerald-700">通过</TextButton>
+                <TextButton onClick={() => openApprove(r, 'rejected')} className="text-red-500 hover:text-red-600">驳回</TextButton>
+              </>
+            )}
+            <TextButton onClick={() => openDetail(r)}>详情</TextButton>
+            {r.status === 'approved' && (r.payStatus || 'unpaid') === 'unpaid' && (
+              <TextButton onClick={() => markPaid(r)} className="text-emerald-600 hover:text-emerald-700">付款</TextButton>
+            )}
+            {(r.status === 'draft' || r.status === 'rejected') && (
+              <TextButton onClick={() => handleDelete(r)} className="text-red-500 hover:text-red-600">删除</TextButton>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -618,6 +681,22 @@ export default function ExpenseReimbursementPage() {
                 onChange={(e) => update({ department: e.target.value || undefined })}
                 disabled={isDetail}
                 options={[{ value: '', label: '请选择' }, ...EXPENSE_DEPARTMENTS.map((d) => ({ value: d, label: d }))]}
+              />
+              {/* 🆕 出账户名（付款账户）：从财务付款管理 > 付款账户管理下拉选择，仅带出户名 */}
+              <Select
+                label="出账户名（付款账户）"
+                value={paymentAccounts.find((a) => a.accountName === form.company)?.id || ''}
+                onChange={(e) => {
+                  const acc = paymentAccounts.find((a) => a.id === e.target.value);
+                  update({ company: acc?.accountName || undefined });
+                }}
+                disabled={isDetail}
+                options={[
+                  { value: '', label: '请选择出账户名（仅启用账户）' },
+                  ...paymentAccounts
+                    .filter((a) => (a.status || 'active') === 'active')
+                    .map((a) => ({ value: a.id, label: `${a.alias ? a.alias + ' · ' : ''}${a.accountName}` })),
+                ]}
               />
               {/* 🆕 所属项目：费用报销无合同选择环节，纯手输，非必填 */}
               <Input
@@ -897,7 +976,10 @@ export default function ExpenseReimbursementPage() {
           {formType && (
             <div>
               <div className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>五、报销附件（发票/行程单/验收单等，最多 10 个）
+                <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>五、报销附件（行程单/验收单等证明材料，最多 10 个）
+              </div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-xs text-amber-700 mb-2">
+                <b>票据类附件（发票 PDF / 发票 XML / 票据影像）请在列表操作项点【影像】上传</b>，发票需 PDF + XML 成对上传，上传后汇入「财务付款管理 &gt; 发票管理」。
               </div>
               <div className="rounded-lg border border-slate-200 overflow-hidden">
                 <table className="w-full text-sm">
@@ -912,11 +994,11 @@ export default function ExpenseReimbursementPage() {
                     <tr className="border-t border-slate-100">
                       <td className="px-3 py-2 font-medium text-slate-700">报销附件</td>
                       <td className="px-3 py-2">
-                        {(form.attachments || []).length === 0 ? (
+                        {(form.attachments || []).filter((a) => a.type === 'payment_material').length === 0 ? (
                           <span className="text-slate-400">-</span>
                         ) : (
                           <div className="flex flex-wrap gap-2">
-                            {(form.attachments || []).map((a) => (
+                            {(form.attachments || []).filter((a) => a.type === 'payment_material').map((a) => (
                               <span key={a.file.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-indigo-50 border border-indigo-100 text-xs text-indigo-700">
                                 📄 {a.file.fileName}（{fmtSize(a.file.fileSize)}）
                                 {!isDetail && (
@@ -937,11 +1019,38 @@ export default function ExpenseReimbursementPage() {
                         {isDetail && <span className="text-slate-300 text-xs">只读</span>}
                       </td>
                     </tr>
+                    {/* 票据类附件（发票 PDF/XML/影像）——只读展示，上传走操作项【影像】 */}
+                    {(['invoice_pdf', 'invoice_xml', 'invoice_image'] as PaymentAttachmentType[]).map((kind) => (
+                      <tr key={kind} className="border-t border-slate-100">
+                        <td className="px-3 py-2 font-medium text-slate-700">{PAYMENT_ATTACHMENT_TYPE_LABELS[kind]}</td>
+                        <td className="px-3 py-2">
+                          {(form.attachments || []).filter((a) => a.type === kind).length === 0 ? (
+                            <span className="text-xs text-slate-400">未上传（请在列表操作项【影像】上传{kind !== 'invoice_image' ? '，PDF 与 XML 需成对' : ''}）</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {(form.attachments || []).filter((a) => a.type === kind).map((a) => (
+                                <button
+                                  key={a.file.id}
+                                  onClick={() => window.open(a.file.filePath, '_blank')}
+                                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition-colors"
+                                  title="点击查看"
+                                >
+                                  {kind === 'invoice_image' ? '🖼' : '📄'} {a.file.fileName}（{fmtSize(a.file.fileSize)}）
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-center">
+                          <span className="text-slate-300 text-xs">影像项管理</span>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
               <div className="mt-1.5 text-xs text-slate-400">
-                附件总数 {form.attachments?.length || 0} 个；文件保存在浏览器本地（演示原型）
+                报销附件 {(form.attachments || []).filter((a) => a.type === 'payment_material').length}/10 个；票据附件 {((form.attachments || []).filter((a) => a.type !== 'payment_material')).length}/20 个；文件保存在浏览器本地（演示原型）
               </div>
             </div>
           )}
@@ -987,6 +1096,92 @@ export default function ExpenseReimbursementPage() {
                 placeholder={approveAction === 'approved' ? '同意报销（可填写付款安排）' : '请填写驳回原因'}
               />
             </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* 影像弹窗（操作项【影像】）：票据附件上传/查看，发票 PDF+XML 成对，OCR 演示占位 */}
+      <Modal
+        open={!!imageRow}
+        onClose={() => setImageRow(null)}
+        title={imageRow ? `票据影像 · ${imageRow.reimburseNo}` : '票据影像'}
+        size="max-w-3xl"
+        footer={
+          <div className="flex justify-between items-center w-full">
+            <span className="text-xs text-slate-400">
+              发票需 PDF + XML 成对上传；文件保存在浏览器本地（演示原型），PDF/XML/影像保存后自动汇入「发票管理」
+            </span>
+            <DefaultButton onClick={() => setImageRow(null)}>关闭</DefaultButton>
+          </div>
+        }
+      >
+        {imageRow && (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-slate-200 px-4 py-3">
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+                <div className="text-sm font-semibold text-slate-700">上传票据文件</div>
+                <TextButton onClick={handleOcr} className="text-violet-600 hover:text-violet-700">🔍 OCR 识别（演示占位）</TextButton>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {(['invoice_pdf', 'invoice_xml', 'invoice_image'] as PaymentAttachmentType[]).map((kind) => (
+                  <button
+                    key={kind}
+                    onClick={() => setImageUploadKind(kind)}
+                    className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${imageUploadKind === kind ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                  >
+                    {PAYMENT_ATTACHMENT_TYPE_LABELS[kind]}
+                  </button>
+                ))}
+                <button
+                  onClick={() => imageFileRef.current?.click()}
+                  className="px-3 py-1.5 rounded-lg text-sm bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-sm"
+                >
+                  ⬆ 上传{PAYMENT_ATTACHMENT_TYPE_LABELS[imageUploadKind]}
+                </button>
+                <input
+                  ref={imageFileRef} type="file" multiple className="hidden"
+                  accept={imageKindAccept(imageUploadKind)}
+                  onChange={handleImageUpload}
+                />
+                <span className="text-xs text-slate-400">
+                  已传 {((imageRow.attachments || []).filter((a) => a.type !== 'payment_material')).length}/{MAX_INVOICE_FILES} 个（最多 {MAX_INVOICE_FILES}）
+                </span>
+              </div>
+              {imageUploadKind === 'invoice_pdf' && (
+                <div className="mt-2 text-xs text-amber-600">提示：数电票归档要求 PDF 与 XML 成对上传，上传 PDF 后请继续上传对应 XML 文件。</div>
+              )}
+            </div>
+
+            {(['invoice_pdf', 'invoice_xml', 'invoice_image'] as PaymentAttachmentType[]).map((kind) => {
+              const list = imagesByKind(kind);
+              const pdfCount = imagesByKind('invoice_pdf').length;
+              const xmlCount = imagesByKind('invoice_xml').length;
+              return (
+                <div key={kind}>
+                  <div className="text-sm font-medium text-slate-700 mb-1.5">
+                    {PAYMENT_ATTACHMENT_TYPE_LABELS[kind]}
+                    <span className="ml-1.5 text-xs text-slate-400">（{list.length}）</span>
+                    {kind === 'invoice_xml' && pdfCount !== xmlCount && (
+                      <span className="ml-2 text-xs text-amber-600">⚠ PDF（{pdfCount}）与 XML（{xmlCount}）数量不一致，请核对成对上传</span>
+                    )}
+                  </div>
+                  {list.length === 0 ? (
+                    <div className="text-xs text-slate-400 px-1">未上传</div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {list.map((a) => (
+                        <span key={a.file.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                          <button onClick={() => window.open(a.file.filePath, '_blank')} className="hover:text-indigo-600 hover:underline" title="点击查看">
+                            {kind === 'invoice_image' ? '🖼' : '📄'} {a.file.fileName}（{fmtSize(a.file.fileSize)}）
+                          </button>
+                          <button onClick={() => removeImageFile(a.file.id)} className="text-red-400 hover:text-red-600">✕</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </Modal>

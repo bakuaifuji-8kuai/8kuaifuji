@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-15 13:09 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-15 14:11 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-12-15",
     "entries": [
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "需求 #17 付款账户基本户管理归档 + 会话记录刷新（persist v42）",
+        "commit": "c21df94"
+      },
       {
         "type": "docs",
         "scope": "采购需求",
@@ -1050,7 +1056,7 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-15 13:09';
+export const AUTO_GENERATED_AT = '2026-12-15 14:11';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
