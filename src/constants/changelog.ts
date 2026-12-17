@@ -159,7 +159,7 @@ export const CHANGELOG: ChangeDay[] = [
         type: 'fix', scope: '财务付款管理',
         title: '合同付款申请经办部门/经办人口径修正：默认当前登录账号，选/换合同不再从合同带出覆盖',
         detail: '用户拍板「经办部门/经办人不是从合同中取出的，是取当前账号的」——修正 12-15 口径：选合同带出合同信息时不再用合同台账 handlingDepartment/handler 覆盖表单经办字段（openAdd 默认当前登录账号：部门=综合管理部/经办人=管理员，可手改），切换/清空合同时也不再清空经办字段（经办与合同解耦）；表单 label 由「（从合同带出可改）」改为「（默认当前账号，可改）」；PaymentRequest 类型注释与 contractPaymentRequest 功能操作说明同步（description/付款规则/新增操作/经办部门与经办人字段 logic 均改为默认当前账号口径）；合同快照仅带出合同信息/对方收款三要素/所属项目/归档影像，经办信息不属于合同带出范围',
-        commit: 'tbd',
+        commit: 'eb2a679',
       },
     ],
   },

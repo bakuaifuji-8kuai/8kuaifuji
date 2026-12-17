@@ -1,8 +1,19 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-17 15:45 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-17 15:49 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
+  {
+    "date": "2026-12-17",
+    "entries": [
+      {
+        "type": "fix",
+        "scope": "合同",
+        "title": "合同付款经办部门经办人默认当前账号不从合同带出",
+        "commit": "eb2a679"
+      }
+    ]
+  },
   {
     "date": "2026-12-15",
     "entries": [
@@ -1122,12 +1133,12 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-17 15:45';
+export const AUTO_GENERATED_AT = '2026-12-17 15:49';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
   "stale": false,
   "count": 0,
   "commits": [],
-  "helpDate": "2026-12-15"
+  "helpDate": "2026-12-17"
 };
