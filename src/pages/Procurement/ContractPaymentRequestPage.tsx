@@ -201,7 +201,7 @@ export default function ContractPaymentRequestPage() {
     if (editing) return; // 详情/编辑态不允许换合同
     const c = payableContracts.find((x) => x.id === id);
     if (!c) {
-      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '', projectName: '', handlingDepartment: '', handler: '' });
+      update({ contractId: '', contractNo: '', contractName: '', contractType: undefined, formation: undefined, contractAmount: undefined, counterpartyName: '', summary: '', receiptAccountName: '', receiptBankName: '', receiptBankAccountNo: '', projectName: '' });
       return;
     }
     update({
@@ -216,9 +216,7 @@ export default function ContractPaymentRequestPage() {
       summary: c.mainContent || '',
       // 所属项目：从合同 projectName 带出（招采合同取关联需求项目；合同无值可手填）
       projectName: c.projectName || '',
-      // 经办信息：从合同台账带出可改（2026-12-15 财务填写口径）
-      handlingDepartment: c.handlingDepartment || '',
-      handler: c.handler || '',
+      // 经办信息不从合同带出：openAdd 已默认当前登录账号，选/换合同不覆盖（2026-12-17 用户拍板口径）
       // 收款账户对公三要素：从合同「对方收款信息」带出（户名兜底取对方单位名；合同未填则本单手填）
       receiptAccountName: c.payeeAccountName || c.counterpartyName || '',
       receiptBankName: c.payeeBankName || '',
@@ -725,9 +723,9 @@ export default function ContractPaymentRequestPage() {
               const remaining = form.contractAmount != null ? form.contractAmount - committed - (form.requestAmount || 0) : undefined;
               return (
                 <div className="grid grid-cols-3 gap-4">
-                  {/* 经办信息（置顶，2026-12-15 财务填写口径：从合同带出可改） */}
+                  {/* 经办信息（置顶，默认当前登录账号可改，不从合同带出） */}
                   <Select
-                    label="经办部门（从合同带出可改）"
+                    label="经办部门（默认当前账号，可改）"
                     value={form.handlingDepartment || ''}
                     onChange={(e) => update({ handlingDepartment: e.target.value || undefined })}
                     disabled={isDetail}
@@ -737,7 +735,7 @@ export default function ContractPaymentRequestPage() {
                     ]}
                   />
                   <Input
-                    label="经办人（从合同带出可改）"
+                    label="经办人（默认当前账号，可改）"
                     value={form.handler || ''}
                     onChange={(e) => update({ handler: e.target.value || undefined })}
                     disabled={isDetail}

@@ -2502,9 +2502,9 @@ export interface PaymentRequest {
   contractAmount: number;         // 合同金额（元）
   paidPercent?: number;           // 本次付款比例（%）：历史自办展付款申请（已下线）使用；合同付款申请金额直填不写入，仅旧单据展示
   requestAmount: number;          // 本次申请付款 = 合同金额 × 比例（元，自动计算）
-  /** 🆕 经办信息：选合同后从合同台账 handlingDepartment/handler 带出快照（可改）；原「支出部门 expenseDepartment/费用类型 expenseType」已废止（2026-12-15 财务填写要求调整，persist v43 迁移） */
-  handlingDepartment?: string;    // 经办部门（从合同带出可改）
-  handler?: string;               // 经办人（从合同带出可改）
+  /** 经办信息：openAdd 默认取当前登录账号（部门=账号部门、经办人=账号姓名，可改）；选/换合同不覆盖（2026-12-17 用户拍板口径）；原「支出部门 expenseDepartment/费用类型 expenseType」已废止（persist v43 迁移） */
+  handlingDepartment?: string;    // 经办部门（默认当前账号，可改）
+  handler?: string;               // 经办人（默认当前账号，可改）
   /** 🆕 所属项目：选合同后从合同 projectName 带出快照（招采合同取关联需求项目，非招采/自办展手填），可编辑，非必填 */
   projectName?: string;
   summary?: string;               // 合同摘要
