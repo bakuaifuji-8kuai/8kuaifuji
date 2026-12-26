@@ -1,11 +1,39 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-17 15:49 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-26 07:51 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
+    "date": "2026-12-27",
+    "entries": [
+      {
+        "type": "docs",
+        "scope": "招采",
+        "title": "需求 #23 落盘（招采计划双部门改造口径）",
+        "commit": "6cb07a1"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "entries": [
+      {
+        "type": "docs",
+        "scope": "招采",
+        "title": "需求 #23 落盘（招采计划双部门改造，方案已确认）",
+        "commit": "cb274a8"
+      }
+    ]
+  },
+  {
     "date": "2026-12-17",
     "entries": [
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "需求 #22 补充经办口径修正执行记录",
+        "commit": "11c7daa"
+      },
       {
         "type": "fix",
         "scope": "合同",
@@ -1130,15 +1158,32 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
         "commit": "339709a"
       }
     ]
+  },
+  {
+    "date": "2026-10-12",
+    "entries": [
+      {
+        "type": "fix",
+        "scope": "采购需求",
+        "title": "验收弹窗合同卡不显示 + 确认状态需求补 contractId",
+        "commit": "6b3833e"
+      },
+      {
+        "type": "feat",
+        "scope": "合同",
+        "title": "新增自办展与合办展合同入口，修复 ContractLedgerPage 合同类型统计",
+        "commit": "6ff5a74"
+      }
+    ]
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-17 15:49';
+export const AUTO_GENERATED_AT = '2026-12-26 07:51';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
   "stale": false,
   "count": 0,
   "commits": [],
-  "helpDate": "2026-12-17"
+  "helpDate": "2026-12-27"
 };
