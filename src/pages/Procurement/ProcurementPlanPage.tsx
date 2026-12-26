@@ -9,6 +9,52 @@ import type { ProcurementPlan, ProcurementPlanDetail, ProjectNature, Procurement
 import FeatureHelpButton from '@/components/common/FeatureHelpButton';
 import { PROCUREMENT_HELP } from '@/constants/procurementHelp';
 
+// ==================== 需求 #23：月度计划客户模板 30 列 ====================
+// 🟩 绿色列=需求部门填报；⬜ 白色列=综合管理部填报（列顺序按客户模板）
+const MONTHLY_TEMPLATE_HEADERS = [
+  '序号', '立项项目名称', '项目实施单位', '采购实施（牵头）单位', '合同主体', '计划名称',
+  '项目类别', '投资预算（元）', '资金来源', '是否建有资源库', '计划启动时间', '计划完成时间',
+  '项目负责人', '是否框架协议采购', '框架协议阶段', '招采方式', '供应商征集方式',
+  '评标办法', '专家组成', '是否委托业主评委', '业主评委', '业主评委类别',
+  '直接委托单位', '邀请供应商单位', '供应商抽取库', '是否委托招标代理',
+  '直接采购情形', '是否为承接经营项目后向下游的再次采购', '项目名称', '备注',
+];
+
+// 月度招采方式完整枚举（客户模板口径）
+const MONTHLY_PROCUREMENT_METHODS = [
+  '国企采购：法定招标',
+  '国企采购：询比采购-公开（单项合同估算价≥30万元）',
+  '国企采购：询比采购-邀请',
+  '国企采购：竞价采购',
+  '国企采购：直接采购（单项合同估算价≥30万元）',
+  '国企采购：直接采购（单项合同估算价＜30万元）',
+  '国企采购：电子商城采购',
+  '国企采购：框架协议采购-第二阶段-供应商目录内比价',
+];
+
+// 月度明细 → 模板 30 列 CSV 行
+const monthlyRowOf = (d: ProcurementPlanDetail, i: number) => [
+  i + 1, d.initProjectName || '', d.projectImplementDept || '', d.procurementLeadDept || '',
+  d.contractSubject || '', d.planName || '', d.projectNature || '', d.budgetAmount,
+  d.fundingSource || '', d.hasResourcePool || '', d.plannedStartDate || '', d.plannedCompletionDate || '',
+  d.projectManager || '', d.isFrameworkAgreement || '', d.frameworkStage || '',
+  d.monthlyProcurementMethod || '', d.supplierCollectionMethod || '',
+  d.bidEvaluationMethod || '', d.expertComposition || '',
+  d.isOwnerMainJudge === undefined ? '' : (d.isOwnerMainJudge ? '是' : '否'),
+  d.ownerJudge || '', d.ownerCategory || '',
+  d.directEntrustUnit || '', d.invitedSupplierUnits || '', d.supplierExtractPool || '',
+  d.isEntrustAgent === undefined ? '' : (d.isEntrustAgent ? '是' : '否'),
+  d.directPurchaseScenario || '', d.isDownstreamPurchase || '', d.projectName, d.remark || '',
+];
+
+// 年度计划 CSV 列（保持四阶段 14 列结构，采购方式非必填）
+const ANNUAL_TEMPLATE_HEADERS = [
+  '序号', '需求部门', '项目名称', '项目类别', '项目概况', '项目估（预）算（元）',
+  '用户需求书编制计划完成时间', '预算编制审批计划完成时间', '合同前置审核计划完成时间',
+  '需求审批全套佐证资料', '采购方式',
+  '计划采购启动时间', '计划采购完成时间', '备注',
+];
+
 export default function ProcurementPlanPage() {
   const procurementPlans = useStore((s) => s.procurementPlans);
   const addProcurementPlan = useStore((s) => s.addProcurementPlan);
@@ -54,14 +100,17 @@ export default function ProcurementPlanPage() {
       key: 'status',
       title: '状态',
       render: (row) => {
+        // 需求 #23 双部门流转：dept_pending=需求部门已提交、待综合管理部确认
         const statusMap: Record<string, { label: string; color: string }> = {
           draft: { label: '草稿', color: 'text-[#909399]' },
+          dept_pending: { label: '待综合部确认', color: 'text-[#409eff]' },
           pending: { label: '待审批', color: 'text-[#e6a23c]' },
           approved: { label: '已审批', color: 'text-[#67c23a]' },
           returned: { label: '已退回', color: 'text-[#f56c6c]' },
+          rejected_by_modify: { label: '已驳回', color: 'text-[#f56c6c]' },
         };
         const status = statusMap[row.status] || statusMap.draft;
-        if (row.status === 'pending' && row.currentNodeName) {
+        if ((row.status === 'pending' || row.status === 'dept_pending') && row.currentNodeName) {
           return (
             <div>
               <span className={status.color}>{status.label}</span>
@@ -85,16 +134,30 @@ export default function ProcurementPlanPage() {
       title: '操作',
       render: (row) => (
         <div className="flex items-center gap-3 flex-wrap">
-          <TextButton
-            onClick={() => {
-              setEditItem(row);
-              setDetails(row.details || []);
-              setIsNew(false);
-            }}
-          >{row.status === 'pending' ? '查看' : (row.status === 'returned' || row.status === 'rejected_by_modify' || row.isModifiedDuringApproval) ? '修改' : '编辑'}</TextButton>
+          {/* 需求 #23：dept_pending 阶段需求部门只读（白列/准备采购阶段由综合管理部在确认页补填） */}
+          {row.status === 'dept_pending' ? (
+            <TextButton
+              onClick={() => {
+                setEditItem(row);
+                setDetails(row.details || []);
+                setIsNew(false);
+              }}
+            >查看</TextButton>
+          ) : (
+            <TextButton
+              onClick={() => {
+                setEditItem(row);
+                setDetails(row.details || []);
+                setIsNew(false);
+              }}
+            >{row.status === 'pending' ? '查看' : (row.status === 'returned' || row.status === 'rejected_by_modify' || row.isModifiedDuringApproval) ? '修改' : '编辑'}</TextButton>
+          )}
           <TextButton onClick={() => handleExport(row)}>导出Excel</TextButton>
           {row.status === 'draft' && (
-            <TextButton onClick={() => handleSubmit(row)}>提交审批</TextButton>
+            <TextButton onClick={() => handleSubmit(row)}>提交确认</TextButton>
+          )}
+          {row.status === 'dept_pending' && (
+            <TextButton onClick={() => openFlowHistory(row)}>确认进度</TextButton>
           )}
           {row.status === 'pending' && (
             <>
@@ -105,7 +168,9 @@ export default function ProcurementPlanPage() {
             </>
           )}
           {row.status === 'returned' && (
-            <TextButton onClick={() => handleResubmit(row)}>重新提交</TextButton>
+            <TextButton onClick={() => handleResubmit(row)}>
+              {row.confirmUser ? '重新提交确认' : '重新提交'}
+            </TextButton>
           )}
           <TextButton onClick={() => openFlowHistory(row)}>审批历史</TextButton>
           <TextButton
@@ -180,15 +245,13 @@ export default function ProcurementPlanPage() {
   };
 
   const handleSubmit = (plan: ProcurementPlan) => {
-    // 校验：每行采购方式必填
-    for (let i = 0; i < (plan.details || []).length; i++) {
-      const d = plan.details[i];
-      if (!d.procurementMethod) {
-        alert(`第 ${i + 1} 行「${d.projectName || '(未填项目)'}」采购方式必填，请先编辑补全`);
-        return;
-      }
+    // 需求 #23：提交后先送综合管理部确认（dept_pending），综合部补填白色列/准备采购阶段后再送审批；
+    // 采购方式调整为非必填，不再校验
+    if ((plan.details || []).length === 0) {
+      alert('请先添加计划明细');
+      return;
     }
-    updateProcurementPlan(plan.id, { status: 'pending' });
+    updateProcurementPlan(plan.id, { status: 'dept_pending', currentNodeName: '综合管理部确认' });
   };
 
   const handleApprove = (plan: ProcurementPlan) => {
@@ -317,6 +380,17 @@ export default function ProcurementPlanPage() {
 
   // 重新提交
   const handleResubmit = (plan: ProcurementPlan) => {
+    // 需求 #23：综合管理部驳回过的计划（confirmUser 有值）重新提交后回到综合部确认环节；
+    // 审批流中退回的重新提交继续走审批流
+    if (plan.confirmUser) {
+      updateProcurementPlan(plan.id, {
+        status: 'dept_pending',
+        currentNodeName: '综合管理部确认',
+        confirmRemark: undefined,
+        isModifiedDuringApproval: false,
+      });
+      return;
+    }
     const flow = getFlowConfig(plan);
     const firstNode = flow?.nodes[0];
     const record: ApprovalRecord = {
@@ -365,11 +439,11 @@ export default function ProcurementPlanPage() {
 
   const handleSave = () => {
     if (!editItem) return;
-    // 校验：每行采购方式必填
+    // 需求 #23：采购方式调整为非必填，去掉原必填校验；必填字段仅保留项目名称（表头红星）
     for (let i = 0; i < details.length; i++) {
       const d = details[i];
-      if (!d.procurementMethod) {
-        alert(`第 ${i + 1} 行「${d.projectName || '(未填项目)'}」采购方式必填`);
+      if (!d.projectName) {
+        alert(`第 ${i + 1} 行项目名称必填`);
         return;
       }
     }
@@ -425,22 +499,18 @@ export default function ProcurementPlanPage() {
     setDetails(details.filter((_, i) => i !== index).map((d, i) => ({ ...d, seq: i + 1 })));
   };
 
-  // Excel导出功能 - 年度/月度计划统一字段
+  // Excel导出功能 - 需求 #23：月度按客户模板 30 列；年度保持四阶段 14 列
   const handleExport = (plan: ProcurementPlan) => {
     const isAnnual = plan.planType === 'annual';
-    const headers = [
-      '序号', '需求部门', '项目名称', '项目类别', '项目概况', '项目估（预）算（元）',
-      '用户需求书编制计划完成时间', '预算编制审批计划完成时间', '合同前置审核计划完成时间',
-      '需求审批全套佐证资料', '采购方式',
-      '计划采购启动时间', '计划采购完成时间', '备注'
-    ];
-
-    const rows = plan.details.map((d, i) => [
-      i + 1, plan.department, d.projectName, d.projectNature, d.projectOverview, d.budgetAmount,
-      d.userRequirementDocDate || '', d.budgetApprovalDate || '', d.contractReviewDate || '',
-      d.approvalSupportDocs?.length ? `(附件${d.approvalSupportDocs.length}个)` : '', d.procurementMethod || '',
-      d.planProcurementStartDate || '', d.planProcurementEndDate || '', d.remark || ''
-    ]);
+    const headers = isAnnual ? ANNUAL_TEMPLATE_HEADERS : MONTHLY_TEMPLATE_HEADERS;
+    const rows = isAnnual
+      ? plan.details.map((d, i) => [
+          i + 1, plan.department, d.projectName, d.projectNature, d.projectOverview, d.budgetAmount,
+          d.userRequirementDocDate || '', d.budgetApprovalDate || '', d.contractReviewDate || '',
+          d.approvalSupportDocs?.length ? `(附件${d.approvalSupportDocs.length}个)` : '', d.procurementMethod || '',
+          d.planProcurementStartDate || '', d.planProcurementEndDate || '', d.remark || '',
+        ])
+      : plan.details.map((d, i) => monthlyRowOf(d, i));
 
     const csvContent = [
       [`${isAnnual ? plan.year + '年度计划' : plan.year + '年' + plan.month + '月月度计划'}`],
@@ -456,21 +526,27 @@ export default function ProcurementPlanPage() {
     link.click();
   };
 
-  // 下载空白导入模板
+  // 下载空白导入模板 - 需求 #23：月度 30 列 / 年度 14 列
   const handleDownloadTemplate = () => {
     const isAnnual = editItem?.planType === 'annual';
-    const headers = [
-      '序号', '需求部门', '项目名称', '项目类别', '项目概况', '项目估（预）算（元）',
-      '用户需求书编制计划完成时间', '预算编制审批计划完成时间', '合同前置审核计划完成时间',
-      '需求审批全套佐证资料', '采购方式',
-      '计划采购启动时间', '计划采购完成时间', '备注'
-    ];
-    const sampleRow = [
-      1, 'XX部', '展会地毯铺设服务', '非工程类/服务', 'XX展会通道地毯', 15,
-      '2026-03-01', '2026-03-15', '2026-03-20',
-      '需求说明书/预算表齐全', '询比采购-公开',
-      '2026-04-01', '2026-04-30', '样例'
-    ];
+    const headers = isAnnual ? ANNUAL_TEMPLATE_HEADERS : MONTHLY_TEMPLATE_HEADERS;
+    const sampleRow = isAnnual
+      ? [
+          1, 'XX部', '展会地毯铺设服务', '非工程类/服务', 'XX展会通道地毯', 15,
+          '2026-03-01', '2026-03-15', '2026-03-20',
+          '需求说明书/预算表齐全', '',
+          '', '', '样例',
+        ]
+      : [
+          1, '2026年秋季车展筹备项目', '会展运营部', '会展运营部', '会展中心（自营主体）', '车展围挡制作计划',
+          '工程类/货物（含材料和设备）', 18.5, '企业自筹', '否', '2026-10-20', '2026-10-28',
+          '张三', '否', '',
+          '国企采购：询比采购-邀请', '邀请',
+          '', '', '', '', '',
+          '', '速达广告', '',
+          '',
+          '', '否', '11月车展临时围挡及导视制作', '样例',
+        ];
     const csvContent = [
       [`${isAnnual ? editItem?.year + '年度计划' : editItem?.year + '年' + editItem?.month + '月月度计划'}`],
       headers,
@@ -499,8 +575,11 @@ export default function ProcurementPlanPage() {
       const lines = content.split('\n').filter(line => line.trim());
       if (lines.length < 2) return;
 
-      // 找到表头行（包含"项目名称"字样的行）
-      const headerIdx = lines.findIndex(l => l.includes('项目名称') && l.includes('项目估'));
+      const isAnnual = editItem.planType === 'annual';
+      // 需求 #23：月度模板识别"立项项目名称"表头（30 列）；年度识别"项目估"表头（14 列）
+      const headerIdx = lines.findIndex(l => isAnnual
+        ? (l.includes('项目名称') && l.includes('项目估'))
+        : (l.includes('立项项目名称') && l.includes('投资预算')));
       if (headerIdx < 0) {
         alert('未识别到表头，请使用标准模板');
         return;
@@ -513,26 +592,63 @@ export default function ProcurementPlanPage() {
       for (let i = headerIdx + 1; i < lines.length; i++) {
         const values = lines[i].split(',').map(v => v.replace(/"/g, '').trim());
         if (values.length < 6) continue;
-        // 第一列序号为1表示这是示例行
-        if (values[0] === '1' && values[2] === '展会地毯铺设服务') continue;
+        // 跳过模板示例行（年度示例第3列=展会地毯铺设服务；月度示例第30列=11月车展临时围挡及导视制作）
+        if (values[0] === '1' && (values[2] === '展会地毯铺设服务' || values[29] === '11月车展临时围挡及导视制作')) continue;
 
-        const detail: ProcurementPlanDetail = {
-          id: 'PPD' + Date.now() + '_' + i,
-          planId: editItem.id,
-          seq: seq++,
-          projectName: values[2] || '',
-          projectNature: (values[3] || '') as ProjectNature,
-          projectOverview: values[4] || '',
-          budgetAmount: parseFloat(values[5]) || 0,
-          userRequirementDocDate: values[6] || '',
-          budgetApprovalDate: values[7] || '',
-          contractReviewDate: values[8] || '',
-          approvalSupportDocs: [], // 附件无法从 Excel 导入，留空
-          procurementMethod: (values[10] || '') as ProcurementMethod | '',
-          planProcurementStartDate: values[11] || '',
-          planProcurementEndDate: values[12] || '',
-          remark: values[13] || '',
-        };
+        const detail: ProcurementPlanDetail = isAnnual
+          ? {
+              id: 'PPD' + Date.now() + '_' + i,
+              planId: editItem.id,
+              seq: seq++,
+              projectName: values[2] || '',
+              projectNature: (values[3] || '') as ProjectNature,
+              projectOverview: values[4] || '',
+              budgetAmount: parseFloat(values[5]) || 0,
+              userRequirementDocDate: values[6] || '',
+              budgetApprovalDate: values[7] || '',
+              contractReviewDate: values[8] || '',
+              approvalSupportDocs: [], // 附件无法从 Excel 导入，留空
+              procurementMethod: (values[10] || '') as ProcurementMethod | '',
+              planProcurementStartDate: values[11] || '',
+              planProcurementEndDate: values[12] || '',
+              remark: values[13] || '',
+            }
+          : {
+              // 月度 30 列（需求 #23 客户模板口径，列序与 MONTHLY_TEMPLATE_HEADERS 一致）
+              id: 'PPD' + Date.now() + '_' + i,
+              planId: editItem.id,
+              seq: seq++,
+              projectOverview: '', // 月度模板无项目概况列，占位空值
+              initProjectName: values[1] || '',
+              projectImplementDept: values[2] || '',
+              procurementLeadDept: values[3] || '',
+              contractSubject: values[4] || '',
+              planName: values[5] || '',
+              projectNature: (values[6] || '') as ProjectNature,
+              budgetAmount: parseFloat(values[7]) || 0,
+              fundingSource: values[8] || '',
+              hasResourcePool: values[9] === '是' ? '是' : values[9] === '否' ? '否' : undefined,
+              plannedStartDate: values[10] || '',
+              plannedCompletionDate: values[11] || '',
+              projectManager: values[12] || '',
+              isFrameworkAgreement: values[13] === '是' ? '是' : values[13] === '否' ? '否' : undefined,
+              frameworkStage: values[14] || '',
+              monthlyProcurementMethod: values[15] || '',
+              supplierCollectionMethod: values[16] || '',
+              bidEvaluationMethod: (values[17] || '') as BidEvaluationMethod | '',
+              expertComposition: values[18] || '',
+              isOwnerMainJudge: values[19] === '是' ? true : values[19] === '否' ? false : undefined,
+              ownerJudge: values[20] || '',
+              ownerCategory: values[21] || '',
+              directEntrustUnit: values[22] || '',
+              invitedSupplierUnits: values[23] || '',
+              supplierExtractPool: values[24] || '',
+              isEntrustAgent: values[25] === '是' ? true : values[25] === '否' ? false : undefined,
+              directPurchaseScenario: values[26] || '',
+              isDownstreamPurchase: values[27] === '是' ? '是' : values[27] === '否' ? '否' : undefined,
+              projectName: values[28] || '',
+              remark: values[29] || '',
+            };
         importedDetails.push(detail);
       }
 
@@ -552,11 +668,15 @@ export default function ProcurementPlanPage() {
   };
 
   const totalBudget = details.reduce((sum, d) => sum + d.budgetAmount, 0);
+  // 需求 #23：月度计划按客户模板 30 列双部门填报（绿列需求部门/白列综合管理部）
+  const isMonthlyPlan = editItem?.planType === 'monthly';
+  // 申请页可编辑状态：新建/草稿/退回/驳回/审批中；dept_pending 与已审批只读（白列由综合管理部在确认页补填）
+  const canEditDept = isNew || !editItem || ['draft', 'returned', 'rejected_by_modify', 'pending'].includes(editItem.status);
 
   return (
     <div className="p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-[#303133]">招采计划</h2>
+        <h2 className="text-sm font-semibold text-[#303133]">招采计划申请管理</h2>
         <div className="flex gap-2">
           <FeatureHelpButton content={PROCUREMENT_HELP.plan} />
           <PrimaryButton onClick={openAdd}>+ 新增计划</PrimaryButton>
@@ -582,8 +702,10 @@ export default function ProcurementPlanPage() {
           options={[
             { value: '', label: '全部' },
             { value: 'draft', label: '草稿' },
+            { value: 'dept_pending', label: '待综合部确认' },
             { value: 'pending', label: '待审批' },
             { value: 'approved', label: '已审批' },
+            { value: 'returned', label: '已退回' },
           ]}
         />
       </SearchBar>
@@ -597,7 +719,8 @@ export default function ProcurementPlanPage() {
         footer={
           <>
             <DefaultButton onClick={() => { setEditItem(null); setDetails([]); }}>取消</DefaultButton>
-            <PrimaryButton onClick={handleSave}>保存</PrimaryButton>
+            {/* 需求 #23：dept_pending/已审批查看模式下不显示保存（白列由综合管理部在确认页补填） */}
+            {canEditDept && <PrimaryButton onClick={handleSave}>保存</PrimaryButton>}
           </>
         }
         width="95vw"
@@ -734,192 +857,391 @@ export default function ProcurementPlanPage() {
                 <PrimaryButton size="small" onClick={addDetail}>+ 添加明细</PrimaryButton>
               </div>
             </div>
-            <div className="mb-2 p-2 bg-[#fef3c7]/30 border border-[#fef3c7] rounded text-xs text-[#92400e]">
-              <div className="mb-1"><span className="text-[#ef4444]">*</span> 标红字段为必填项</div>
-              <div>• "项目基本信息 + 招标采购前置阶段 + 招标采购准备阶段"由需求部门填写</div>
-              <div>• "招标采购阶段"由综合管理部填写</div>
-            </div>
+            {isMonthlyPlan ? (
+              <div className="mb-2 p-2 bg-[#dcfce7]/40 border border-[#dcfce7] rounded text-xs text-[#166534]">
+                <div className="mb-1"><span className="text-[#ef4444]">*</span> 标红字段为必填项；<span className="font-bold text-[#15803d]">绿色列</span>由需求部门填报，<span className="font-bold text-slate-600">白色列</span>由综合管理部填报</div>
+                <div>• 需求部门填报：立项/项目名称、项目类别、预算、资金来源、招采方式、供应商征集方式、委托单位、直接采购情形等绿色列</div>
+                <div>• 综合管理部填报：评标办法、专家组成、业主评委、供应商抽取库、是否委托招标代理（白色列提交后待综合管理部确认补填）</div>
+              </div>
+            ) : (
+              <div className="mb-2 p-2 bg-[#fef3c7]/30 border border-[#fef3c7] rounded text-xs text-[#92400e]">
+                <div className="mb-1"><span className="text-[#ef4444]">*</span> 标红字段为必填项；采购方式调整为非必填</div>
+                <div>• "项目基本信息 + 招标采购前置阶段"由需求部门填写</div>
+                <div>• "招标采购准备阶段 + 招标采购阶段"由综合管理部填写（提交后待综合管理部确认补填）</div>
+              </div>
+            )}
             <div className="border border-[#dcdfe6] rounded max-h-96 overflow-auto">
-              <table className="w-full" style={{ minWidth: '2000px' }}>
+              <table className="w-full" style={{ minWidth: isMonthlyPlan ? '3800px' : '2000px' }}>
                 <thead className="sticky top-0 bg-[#f5f7fa]">
-                  <tr>
-                    <th colSpan={5} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6]">项目基本信息</th>
-                    <th colSpan={3} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6] bg-[#fef3c7]">招标采购前置阶段</th>
-                    <th colSpan={2} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6] bg-[#dcfce7]">招标采购准备阶段</th>
-                    <th colSpan={3} className="px-2 py-1 text-xs text-center bg-[#dbeafe]">招标采购阶段</th>
-                    <th rowSpan={2} className="px-2 py-2 text-xs text-left w-20 whitespace-nowrap">操作</th>
-                  </tr>
-                  <tr>
-                    <th className="px-2 py-2 text-xs text-left w-12 whitespace-nowrap">序号</th>
-                    <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap"><span className="text-[#ef4444]">*</span>项目名称</th>
-                    <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap"><span className="text-[#ef4444]">*</span>项目类别</th>
-                    <th className="px-2 py-2 text-xs text-left w-40 whitespace-nowrap"><span className="text-[#ef4444]">*</span>项目概况</th>
-                    <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap"><span className="text-[#ef4444]">*</span>项目估（预）算（元）</th>
-                    <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#fef3c7]"><span className="text-[#ef4444]">*</span>用户需求书编制计划完成时间</th>
-                    <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#fef3c7]"><span className="text-[#ef4444]">*</span>预算编制审批计划完成时间</th>
-                    <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#fef3c7]"><span className="text-[#ef4444]">*</span>合同前置审核计划完成时间</th>
-                    <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#dcfce7]">需求审批全套佐证资料</th>
-                    <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dcfce7]">采购方式</th>
-                    <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#dbeafe]"><span className="text-[#ef4444]">*</span>计划采购启动时间</th>
-                    <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#dbeafe]"><span className="text-[#ef4444]">*</span>计划采购完成时间</th>
-                    <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dbeafe]">备注</th>
-                  </tr>
+                  {isMonthlyPlan ? (
+                    <>
+                      <tr>
+                        <th colSpan={17} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6] bg-[#dcfce7] text-[#166534]">项目基本信息（🟩 需求部门填报）</th>
+                        <th colSpan={5} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6] bg-[#f1f5f9] text-slate-600">评标与专家（⬜ 综合管理部填报）</th>
+                        <th colSpan={2} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6] bg-[#dcfce7] text-[#166534]">委托单位（🟩 需求部门填报）</th>
+                        <th colSpan={2} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6] bg-[#f1f5f9] text-slate-600">供应商抽取与代理（⬜ 综合管理部填报）</th>
+                        <th colSpan={4} className="px-2 py-1 text-xs text-center bg-[#dcfce7] text-[#166534]">采购情形及其他（🟩 需求部门填报）</th>
+                        <th rowSpan={2} className="px-2 py-2 text-xs text-left w-20 whitespace-nowrap">操作</th>
+                      </tr>
+                      <tr>
+                        <th className="px-2 py-2 text-xs text-left w-12 whitespace-nowrap bg-[#dcfce7]">序号</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#dcfce7]">立项项目名称</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dcfce7]">项目实施单位</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#dcfce7]">采购实施（牵头）单位</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dcfce7]">合同主体</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#dcfce7]">计划名称</th>
+                        <th className="px-2 py-2 text-xs text-left w-44 whitespace-nowrap bg-[#dcfce7]"><span className="text-[#ef4444]">*</span>项目类别</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#dcfce7]"><span className="text-[#ef4444]">*</span>投资预算（元）</th>
+                        <th className="px-2 py-2 text-xs text-left w-24 whitespace-nowrap bg-[#dcfce7]">资金来源</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#dcfce7]">是否建有资源库</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dcfce7]">计划启动时间</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dcfce7]">计划完成时间</th>
+                        <th className="px-2 py-2 text-xs text-left w-24 whitespace-nowrap bg-[#dcfce7]">项目负责人</th>
+                        <th className="px-2 py-2 text-xs text-left w-30 whitespace-nowrap bg-[#dcfce7]">是否框架协议采购</th>
+                        <th className="px-2 py-2 text-xs text-left w-24 whitespace-nowrap bg-[#dcfce7]">框架协议阶段</th>
+                        <th className="px-2 py-2 text-xs text-left w-64 whitespace-nowrap bg-[#dcfce7]">招采方式</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#dcfce7]">供应商征集方式</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#f1f5f9] text-slate-500">评标办法</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#f1f5f9] text-slate-500">专家组成</th>
+                        <th className="px-2 py-2 text-xs text-left w-30 whitespace-nowrap bg-[#f1f5f9] text-slate-500">是否委托业主评委</th>
+                        <th className="px-2 py-2 text-xs text-left w-24 whitespace-nowrap bg-[#f1f5f9] text-slate-500">业主评委</th>
+                        <th className="px-2 py-2 text-xs text-left w-26 whitespace-nowrap bg-[#f1f5f9] text-slate-500">业主评委类别</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dcfce7]">直接委托单位</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dcfce7]">邀请供应商单位</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#f1f5f9] text-slate-500">供应商抽取库</th>
+                        <th className="px-2 py-2 text-xs text-left w-30 whitespace-nowrap bg-[#f1f5f9] text-slate-500">是否委托招标代理</th>
+                        <th className="px-2 py-2 text-xs text-left w-44 whitespace-nowrap bg-[#dcfce7]">直接采购情形</th>
+                        <th className="px-2 py-2 text-xs text-left w-52 whitespace-nowrap bg-[#dcfce7]">是否为承接经营项目后向下游的再次采购</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#dcfce7]"><span className="text-[#ef4444]">*</span>项目名称</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dcfce7]">备注</th>
+                      </tr>
+                    </>
+                  ) : (
+                    <>
+                      <tr>
+                        <th colSpan={5} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6]">项目基本信息</th>
+                        <th colSpan={3} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6] bg-[#fef3c7]">招标采购前置阶段</th>
+                        <th colSpan={2} className="px-2 py-1 text-xs text-center border-r border-[#dcdfe6] bg-[#dbeafe]">招标采购准备阶段</th>
+                        <th colSpan={3} className="px-2 py-1 text-xs text-center bg-[#dbeafe]">招标采购阶段</th>
+                        <th rowSpan={2} className="px-2 py-2 text-xs text-left w-20 whitespace-nowrap">操作</th>
+                      </tr>
+                      <tr>
+                        <th className="px-2 py-2 text-xs text-left w-12 whitespace-nowrap">序号</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap"><span className="text-[#ef4444]">*</span>项目名称</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap"><span className="text-[#ef4444]">*</span>项目类别</th>
+                        <th className="px-2 py-2 text-xs text-left w-40 whitespace-nowrap"><span className="text-[#ef4444]">*</span>项目概况</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap"><span className="text-[#ef4444]">*</span>项目估（预）算（元）</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#fef3c7]"><span className="text-[#ef4444]">*</span>用户需求书编制计划完成时间</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#fef3c7]"><span className="text-[#ef4444]">*</span>预算编制审批计划完成时间</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#fef3c7]"><span className="text-[#ef4444]">*</span>合同前置审核计划完成时间</th>
+                        <th className="px-2 py-2 text-xs text-left w-36 whitespace-nowrap bg-[#dbeafe]">需求审批全套佐证资料</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dbeafe]">采购方式（非必填）</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#dbeafe]">计划采购启动时间</th>
+                        <th className="px-2 py-2 text-xs text-left w-28 whitespace-nowrap bg-[#dbeafe]">计划采购完成时间</th>
+                        <th className="px-2 py-2 text-xs text-left w-32 whitespace-nowrap bg-[#dbeafe]">备注</th>
+                      </tr>
+                    </>
+                  )}
                 </thead>
                 <tbody>
-                  {details.map((detail, index) => (
-                    <tr key={detail.id} className="border-t border-[#ebeef5]">
-                      <td className="px-2 py-1 text-xs whitespace-nowrap">{detail.seq}</td>
-                      <td className="px-2 py-1">
-                        <input
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.projectName}
-                          onChange={(e) => updateDetail(index, 'projectName', e.target.value)}
-                        />
-                      </td>
-                      <td className="px-2 py-1">
-                        <select
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.projectNature}
-                          onChange={(e) => updateDetail(index, 'projectNature', e.target.value as ProjectNature)}
-                        >
-                          <option value="">请选择</option>
-                          <option value="工程类/施工">工程类/施工</option>
-                          <option value="工程类/服务">工程类/服务</option>
-                          <option value="工程类/货物（含材料和设备）">工程类/货物（含材料和设备）</option>
-                          <option value="非工程类/服务">非工程类/服务</option>
-                          <option value="非工程类/货物（含材料和设备）">非工程类/货物（含材料和设备）</option>
-                        </select>
-                      </td>
-                      <td className="px-2 py-1">
-                        <input
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.projectOverview}
-                          onChange={(e) => updateDetail(index, 'projectOverview', e.target.value)}
-                        />
-                      </td>
-                      <td className="px-2 py-1">
-                        <input
-                          type="number"
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.budgetAmount}
-                          onChange={(e) => updateDetail(index, 'budgetAmount', Number(e.target.value))}
-                        />
-                      </td>
-                      <td className="px-2 py-1 bg-[#fef3c7]/30">
-                        <input
-                          type="date"
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.userRequirementDocDate || ''}
-                          onChange={(e) => updateDetail(index, 'userRequirementDocDate', e.target.value)}
-                        />
-                      </td>
-                      <td className="px-2 py-1 bg-[#fef3c7]/30">
-                        <input
-                          type="date"
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.budgetApprovalDate || ''}
-                          onChange={(e) => updateDetail(index, 'budgetApprovalDate', e.target.value)}
-                        />
-                      </td>
-                      <td className="px-2 py-1 bg-[#fef3c7]/30">
-                        <input
-                          type="date"
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.contractReviewDate || ''}
-                          onChange={(e) => updateDetail(index, 'contractReviewDate', e.target.value)}
-                        />
-                      </td>
-                      <td className="px-2 py-1 bg-[#dbeafe]/30">
-                        <div className="flex items-center gap-1 flex-wrap">
-                          <span className="text-xs text-slate-500">
-                            📎 {(detail.approvalSupportDocs?.length || 0)}个
-                          </span>
-                          <input
-                            ref={rowAttachmentRef}
-                            type="file"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => handleUploadRowAttachment(index, e)}
-                          />
-                          <button
-                            type="button"
-                            className="text-xs text-indigo-600 hover:text-indigo-700 px-1"
-                            onClick={() => rowAttachmentRef.current?.click()}
-                          >
-                            上传
-                          </button>
-                          {(detail.approvalSupportDocs?.length || 0) > 0 && (
-                            <button
-                              type="button"
-                              className="text-xs text-slate-500 hover:text-slate-700 px-1"
-                              onClick={() => { setAttachmentRowIndex(index); setAttachmentModalOpen(true); }}
+                  {isMonthlyPlan
+                    ? details.map((detail, index) => (
+                        // ===== 需求 #23：月度计划客户模板 30 列行（绿列可编辑 / 白列综合管理部填报）=====
+                        <tr key={detail.id} className="border-t border-[#ebeef5]">
+                          <td className="px-2 py-1 text-xs whitespace-nowrap bg-[#dcfce7]/20">{detail.seq}</td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.initProjectName || ''} onChange={(e) => updateDetail(index, 'initProjectName', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.projectImplementDept || ''} onChange={(e) => updateDetail(index, 'projectImplementDept', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.procurementLeadDept || ''} onChange={(e) => updateDetail(index, 'procurementLeadDept', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.contractSubject || ''} onChange={(e) => updateDetail(index, 'contractSubject', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.planName || ''} onChange={(e) => updateDetail(index, 'planName', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.projectNature} onChange={(e) => updateDetail(index, 'projectNature', e.target.value as ProjectNature)}>
+                              <option value="">请选择</option>
+                              <option value="工程类/施工">工程类/施工</option>
+                              <option value="工程类/服务">工程类/服务</option>
+                              <option value="工程类/货物（含材料和设备）">工程类/货物（含材料和设备）</option>
+                              <option value="非工程类/服务">非工程类/服务</option>
+                              <option value="非工程类/货物（含材料和设备）">非工程类/货物（含材料和设备）</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input type="number" disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.budgetAmount} onChange={(e) => updateDetail(index, 'budgetAmount', Number(e.target.value))} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.fundingSource || ''} onChange={(e) => updateDetail(index, 'fundingSource', e.target.value)}>
+                              <option value="">请选择</option>
+                              <option value="企业自筹">企业自筹</option>
+                              <option value="政府投资">政府投资</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.hasResourcePool || ''} onChange={(e) => updateDetail(index, 'hasResourcePool', e.target.value)}>
+                              <option value="">请选择</option>
+                              <option value="是">是</option>
+                              <option value="否">否</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input type="date" disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.plannedStartDate || ''} onChange={(e) => updateDetail(index, 'plannedStartDate', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input type="date" disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.plannedCompletionDate || ''} onChange={(e) => updateDetail(index, 'plannedCompletionDate', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.projectManager || ''} onChange={(e) => updateDetail(index, 'projectManager', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.isFrameworkAgreement || ''} onChange={(e) => updateDetail(index, 'isFrameworkAgreement', e.target.value)}>
+                              <option value="">请选择</option>
+                              <option value="是">是</option>
+                              <option value="否">否</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept || detail.isFrameworkAgreement !== '是'} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.frameworkStage || ''} onChange={(e) => updateDetail(index, 'frameworkStage', e.target.value)}>
+                              <option value="">{detail.isFrameworkAgreement === '是' ? '请选择' : '—'}</option>
+                              <option value="一阶段">一阶段</option>
+                              <option value="二阶段">二阶段</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.monthlyProcurementMethod || ''} onChange={(e) => updateDetail(index, 'monthlyProcurementMethod', e.target.value)}>
+                              <option value="">请选择</option>
+                              {MONTHLY_PROCUREMENT_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+                            </select>
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.supplierCollectionMethod || ''} onChange={(e) => updateDetail(index, 'supplierCollectionMethod', e.target.value)}>
+                              <option value="">请选择</option>
+                              <option value="公开">公开</option>
+                              <option value="邀请">邀请</option>
+                            </select>
+                          </td>
+                          {/* ===== 以下白色列由综合管理部填报，申请页只读 ===== */}
+                          <td className="px-2 py-1 bg-slate-50">
+                            <input disabled className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400" value={detail.bidEvaluationMethod || ''} placeholder="待综合管理部填写" />
+                          </td>
+                          <td className="px-2 py-1 bg-slate-50">
+                            <input disabled className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400" value={detail.expertComposition || ''} placeholder="待综合管理部填写" />
+                          </td>
+                          <td className="px-2 py-1 bg-slate-50">
+                            <input disabled className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400" value={detail.isOwnerMainJudge === undefined ? '' : (detail.isOwnerMainJudge ? '是' : '否')} placeholder="待综合管理部填写" />
+                          </td>
+                          <td className="px-2 py-1 bg-slate-50">
+                            <input disabled className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400" value={detail.ownerJudge || ''} placeholder="待综合管理部填写" />
+                          </td>
+                          <td className="px-2 py-1 bg-slate-50">
+                            <input disabled className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400" value={detail.ownerCategory || ''} placeholder="待综合管理部填写" />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.directEntrustUnit || ''} onChange={(e) => updateDetail(index, 'directEntrustUnit', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.invitedSupplierUnits || ''} onChange={(e) => updateDetail(index, 'invitedSupplierUnits', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-slate-50">
+                            <input disabled className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400" value={detail.supplierExtractPool || ''} placeholder="待综合管理部填写" />
+                          </td>
+                          <td className="px-2 py-1 bg-slate-50">
+                            <input disabled className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400" value={detail.isEntrustAgent === undefined ? '' : (detail.isEntrustAgent ? '是' : '否')} placeholder="待综合管理部填写" />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.directPurchaseScenario || ''} onChange={(e) => updateDetail(index, 'directPurchaseScenario', e.target.value)}>
+                              <option value="">请选择</option>
+                              <option value="集团内部单位间直接采购">集团内部单位间直接采购</option>
+                              <option value="董事办公会审批">董事办公会审批</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <select disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.isDownstreamPurchase || ''} onChange={(e) => updateDetail(index, 'isDownstreamPurchase', e.target.value)}>
+                              <option value="">请选择</option>
+                              <option value="是">是</option>
+                              <option value="否">否</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.projectName} onChange={(e) => updateDetail(index, 'projectName', e.target.value)} />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dcfce7]/20">
+                            <input disabled={!canEditDept} className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400" value={detail.remark || ''} onChange={(e) => updateDetail(index, 'remark', e.target.value)} placeholder="备注" />
+                          </td>
+                          <td className="px-2 py-1">
+                            {canEditDept && <TextButton type="danger" size="small" onClick={() => removeDetail(index)}>删除</TextButton>}
+                          </td>
+                        </tr>
+                      ))
+                    : details.map((detail, index) => (
+                        // ===== 年度计划行：需求部门填基本信息+前置阶段；准备/采购阶段由综合管理部填报（只读）=====
+                        <tr key={detail.id} className="border-t border-[#ebeef5]">
+                          <td className="px-2 py-1 text-xs whitespace-nowrap">{detail.seq}</td>
+                          <td className="px-2 py-1">
+                            <input
+                              disabled={!canEditDept}
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                              value={detail.projectName}
+                              onChange={(e) => updateDetail(index, 'projectName', e.target.value)}
+                            />
+                          </td>
+                          <td className="px-2 py-1">
+                            <select
+                              disabled={!canEditDept}
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                              value={detail.projectNature}
+                              onChange={(e) => updateDetail(index, 'projectNature', e.target.value as ProjectNature)}
                             >
-                              管理
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-2 py-1 bg-[#dbeafe]/30">
-                        <select
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.procurementMethod || ''}
-                          onChange={(e) => updateDetail(index, 'procurementMethod', e.target.value as ProcurementMethod | '')}
-                        >
-                          <option value="">请选择</option>
-                          <option value="法定招标">法定招标</option>
-                          <option value="自愿招标">自愿招标</option>
-                          <option value="询比采购-公开">询比采购-公开</option>
-                          <option value="询比采购-邀请">询比采购-邀请</option>
-                          <option value="竞价采购">竞价采购</option>
-                          <option value="谈判采购-公开">谈判采购-公开</option>
-                          <option value="谈判采购-邀请">谈判采购-邀请</option>
-                          <option value="直接采购">直接采购</option>
-                          <option value="框架协议采购-目录内比价">框架协议采购-目录内比价</option>
-                          <option value="框架协议采购-随机抽取">框架协议采购-随机抽取</option>
-                          <option value="电子商城采购">电子商城采购</option>
-                        </select>
-                      </td>
-                      <td className="px-2 py-1 bg-[#dbeafe]/30">
-                        <input
-                          type="date"
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.planProcurementStartDate || ''}
-                          onChange={(e) => updateDetail(index, 'planProcurementStartDate', e.target.value)}
-                        />
-                      </td>
-                      <td className="px-2 py-1 bg-[#dbeafe]/30">
-                        <input
-                          type="date"
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.planProcurementEndDate || ''}
-                          onChange={(e) => updateDetail(index, 'planProcurementEndDate', e.target.value)}
-                        />
-                      </td>
-                      <td className="px-2 py-1 bg-[#dbeafe]/30">
-                        <input
-                          className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs"
-                          value={detail.remark || ''}
-                          onChange={(e) => updateDetail(index, 'remark', e.target.value)}
-                          placeholder="备注"
-                        />
-                      </td>
-                      <td className="px-2 py-1">
-                        <TextButton type="danger" size="small" onClick={() => removeDetail(index)}>删除</TextButton>
-                      </td>
-                    </tr>
-                  ))}
+                              <option value="">请选择</option>
+                              <option value="工程类/施工">工程类/施工</option>
+                              <option value="工程类/服务">工程类/服务</option>
+                              <option value="工程类/货物（含材料和设备）">工程类/货物（含材料和设备）</option>
+                              <option value="非工程类/服务">非工程类/服务</option>
+                              <option value="非工程类/货物（含材料和设备）">非工程类/货物（含材料和设备）</option>
+                            </select>
+                          </td>
+                          <td className="px-2 py-1">
+                            <input
+                              disabled={!canEditDept}
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                              value={detail.projectOverview}
+                              onChange={(e) => updateDetail(index, 'projectOverview', e.target.value)}
+                            />
+                          </td>
+                          <td className="px-2 py-1">
+                            <input
+                              type="number"
+                              disabled={!canEditDept}
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                              value={detail.budgetAmount}
+                              onChange={(e) => updateDetail(index, 'budgetAmount', Number(e.target.value))}
+                            />
+                          </td>
+                          <td className="px-2 py-1 bg-[#fef3c7]/30">
+                            <input
+                              type="date"
+                              disabled={!canEditDept}
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                              value={detail.userRequirementDocDate || ''}
+                              onChange={(e) => updateDetail(index, 'userRequirementDocDate', e.target.value)}
+                            />
+                          </td>
+                          <td className="px-2 py-1 bg-[#fef3c7]/30">
+                            <input
+                              type="date"
+                              disabled={!canEditDept}
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                              value={detail.budgetApprovalDate || ''}
+                              onChange={(e) => updateDetail(index, 'budgetApprovalDate', e.target.value)}
+                            />
+                          </td>
+                          <td className="px-2 py-1 bg-[#fef3c7]/30">
+                            <input
+                              type="date"
+                              disabled={!canEditDept}
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                              value={detail.contractReviewDate || ''}
+                              onChange={(e) => updateDetail(index, 'contractReviewDate', e.target.value)}
+                            />
+                          </td>
+                          {/* 需求 #23：准备阶段及之后由综合管理部填报——申请页只读 */}
+                          <td className="px-2 py-1 bg-[#dbeafe]/30">
+                            {canEditDept ? (
+                              <div className="flex items-center gap-1 flex-wrap">
+                                <span className="text-xs text-slate-500">
+                                  📎 {(detail.approvalSupportDocs?.length || 0)}个
+                                </span>
+                                <span className="text-xs text-slate-400">待综合管理部填写</span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1 flex-wrap">
+                                <span className="text-xs text-slate-500">
+                                  📎 {(detail.approvalSupportDocs?.length || 0)}个
+                                </span>
+                                <input
+                                  ref={rowAttachmentRef}
+                                  type="file"
+                                  multiple
+                                  className="hidden"
+                                  onChange={(e) => handleUploadRowAttachment(index, e)}
+                                />
+                                <button
+                                  type="button"
+                                  className="text-xs text-indigo-600 hover:text-indigo-700 px-1"
+                                  onClick={() => rowAttachmentRef.current?.click()}
+                                >
+                                  上传
+                                </button>
+                                {(detail.approvalSupportDocs?.length || 0) > 0 && (
+                                  <button
+                                    type="button"
+                                    className="text-xs text-slate-500 hover:text-slate-700 px-1"
+                                    onClick={() => { setAttachmentRowIndex(index); setAttachmentModalOpen(true); }}
+                                  >
+                                    管理
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-1 bg-[#dbeafe]/30">
+                            <input
+                              disabled
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400"
+                              value={detail.procurementMethod || ''}
+                              placeholder="待综合管理部填写"
+                            />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dbeafe]/30">
+                            <input
+                              type="date"
+                              disabled
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400"
+                              value={detail.planProcurementStartDate || ''}
+                              placeholder="待综合管理部填写"
+                            />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dbeafe]/30">
+                            <input
+                              type="date"
+                              disabled
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400"
+                              value={detail.planProcurementEndDate || ''}
+                              placeholder="待综合管理部填写"
+                            />
+                          </td>
+                          <td className="px-2 py-1 bg-[#dbeafe]/30">
+                            <input
+                              disabled
+                              className="w-full h-6 px-1 border border-[#dcdfe6] rounded text-xs bg-slate-100 text-slate-400"
+                              value={detail.remark || ''}
+                              placeholder="待综合管理部填写"
+                            />
+                          </td>
+                          <td className="px-2 py-1">
+                            {canEditDept && <TextButton type="danger" size="small" onClick={() => removeDetail(index)}>删除</TextButton>}
+                          </td>
+                        </tr>
+                      ))}
                   {details.length === 0 && (
                     <tr>
-                      <td colSpan={15} className="px-3 py-4 text-center text-[#909399] text-sm">暂无明细，请点击"导入Excel"或"添加明细"</td>
+                      <td colSpan={isMonthlyPlan ? 31 : 15} className="px-3 py-4 text-center text-[#909399] text-sm">暂无明细，请点击"导入Excel"或"添加明细"</td>
                     </tr>
                   )}
                 </tbody>
                 {details.length > 0 && (
                   <tfoot className="bg-[#f5f7fa]">
                     <tr>
-                      <td colSpan={5} className="px-2 py-2 text-xs text-right font-bold">合计：</td>
+                      <td colSpan={isMonthlyPlan ? 7 : 4} className="px-2 py-2 text-xs text-right font-bold">合计：</td>
                       <td className="px-2 py-2 text-xs font-bold">{totalBudget.toFixed(2)} 元</td>
-                      <td colSpan={6}></td>
+                      <td colSpan={isMonthlyPlan ? 23 : 10}></td>
                     </tr>
                   </tfoot>
                 )}
@@ -1021,7 +1343,7 @@ export default function ProcurementPlanPage() {
               <div><span className="text-[#909399]">计划类型：</span>{historyItem.planType === 'monthly' ? '月度计划' : '年度计划'}</div>
               <div><span className="text-[#909399]">需求部门：</span>{historyItem.department}</div>
               <div><span className="text-[#909399]">当前状态：</span>{
-                ({ draft: '草稿', pending: '待审批', approved: '已审批', returned: '已退回' } as any)[historyItem.status]
+                ({ draft: '草稿', dept_pending: '待综合部确认', pending: '待审批', approved: '已审批', returned: '已退回', rejected_by_modify: '已驳回' } as any)[historyItem.status]
               }</div>
               {historyItem.currentNodeName && (
                 <div><span className="text-[#909399]">当前节点：</span>{historyItem.currentNodeName}</div>

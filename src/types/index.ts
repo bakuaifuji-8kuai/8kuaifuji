@@ -1088,7 +1088,8 @@ export interface WorkOrderProductConfig {
 export type ProcurementPlanType = 'monthly' | 'annual';
 
 // 采购计划状态
-export type ProcurementPlanStatus = 'draft' | 'pending' | 'approved' | 'archived' | 'returned' | 'rejected_by_modify';
+export type ProcurementPlanStatus = 'draft' | 'dept_pending' | 'pending' | 'approved' | 'archived' | 'returned' | 'rejected_by_modify';
+// dept_pending：需求部门已提交、待综合管理部确认（补白色字段）——需求 #23 双部门填报流转
 
 // 项目性质（统一收敛为 5 类，全项目通用）
 export type ProjectNature =
@@ -1156,6 +1157,28 @@ export interface ProcurementPlanDetail {
   requirementDocument?: string; // 用户需求书/方案
   contractAndTechStandard?: string; // 合同及技术标准
   controlPrice?: number; // 项目控制价（万元）
+  // ==================== 月度计划模板字段（需求 #23：按客户 30 列模板对齐，审查制/报备制同构） ====================
+  // 🟩 绿色列=需求部门填报；⬜ 白色列=综合管理部填报（详见 docs/requirements.md 需求 #23）
+  initProjectName?: string;          // 立项项目名称 🟩
+  projectImplementDept?: string;     // 项目实施单位 🟩
+  procurementLeadDept?: string;      // 采购实施（牵头）单位 🟩
+  contractSubject?: string;          // 合同主体 🟩
+  planName?: string;                 // 计划名称 🟩
+  fundingSource?: string;            // 资金来源 🟩（企业自筹/政府投资）
+  hasResourcePool?: '是' | '否';     // 是否建有资源库 🟩
+  projectManager?: string;           // 项目负责人 🟩
+  isFrameworkAgreement?: '是' | '否'; // 是否框架协议采购 🟩
+  frameworkStage?: string;           // 框架协议阶段 🟩（一阶段/二阶段）
+  monthlyProcurementMethod?: string; // 招采方式 🟩（国企采购：××× 长枚举，与年度 procurementMethod 分离）
+  supplierCollectionMethod?: string; // 供应商征集方式 🟩（公开/邀请）
+  supplierExtractPool?: string;      // 供应商抽取库 ⬜
+  directPurchaseScenario?: string;   // 直接采购情形 🟩（集团内部单位间直接采购/董事办公会审批）
+  isDownstreamPurchase?: '是' | '否'; // 是否为承接经营项目后向下游的再次采购 🟩（代建业务选择否）
+  // 复用已有字段对应模板列：projectName=AC 项目名称🟩 / projectNature=G 项目类别🟩 / budgetAmount=H 投资预算🟩 /
+  // plannedStartDate=K 计划启动时间🟩 / plannedCompletionDate=L 计划完成时间🟩 / directEntrustUnit=W 直接委托单位🟩 /
+  // invitedSupplierUnits=X 邀请供应商单位🟩 / bidEvaluationMethod=R 评标办法⬜ / expertComposition=S 专家组成⬜ /
+  // isOwnerMainJudge=T 是否委托业主评委⬜ / ownerJudge=U 业主评委⬜ / ownerCategory=V 业主评委类别⬜ /
+  // isEntrustAgent=Z 是否委托招标代理⬜ / remark=AD 备注🟩
 }
 
 // 采购计划
@@ -1181,6 +1204,10 @@ export interface ProcurementPlan {
   currentNodeName?: string; // 当前节点名称
   flowConfigId?: string; // 关联的审批流程配置ID
   isModifiedDuringApproval?: boolean; // 审批过程中是否被修改过
+  // 双部门填报流转（需求 #23）
+  confirmUser?: string;  // 综合管理部确认人（dept_pending → pending 时记录）
+  confirmTime?: string;  // 综合管理部确认时间
+  confirmRemark?: string; // 确认/驳回意见
 }
 
 // 采购需求申请类型

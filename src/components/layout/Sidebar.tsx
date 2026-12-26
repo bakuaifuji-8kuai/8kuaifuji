@@ -40,7 +40,8 @@ const menuItems: MenuItem[] = [
     icon: ClipboardList,
     children: [
       { title: '招采计划管理', path: '/procurement/plan-group', children: [
-        { title: '招采计划', path: '/procurement/plan' },
+        { title: '招采计划申请管理', path: '/procurement/plan' },
+        { title: '招采计划确认管理', path: '/procurement/plan-confirm' },
         { title: '招采计划汇总', path: '/procurement/plan-summary' },
       ]},
       { title: '自定义内容区', path: '/procurement/flow-instance', icon: GitBranch },

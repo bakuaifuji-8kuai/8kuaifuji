@@ -1823,8 +1823,24 @@ export const useStore = create<WarehouseState>()(
       onRehydrateStorage: () => (state) => {
         console.log('[Zustand] store restored from localStorage:', state ? 'ok' : 'empty');
       },
-      version: 46,
+      version: 47,
       migrate: (persistedState: any, version: number) => {
+        if (version < 47) {
+          // v46→v47：🆕 招采计划管理双部门填报改造（需求 #23）——计划演示单按 id 排重替换：
+          // PL-DEMO2-01 改 dept_pending（月度绿列已填待综合部确认）/02..03 补月度模板绿色列 /
+          // 04 报备制补确认记录与白色列 /05 年度按新分工（准备/采购阶段留空）/
+          // 06 新增月度草稿完整绿色列示例；不覆盖用户自建计划。
+          if (Array.isArray(persistedState.procurementPlans)) {
+            const list = persistedState.procurementPlans as any[];
+            for (const demo of SUPPLEMENT_DEMO_DATA.plans) {
+              const i = list.findIndex((p) => p && p.id === demo.id);
+              if (i >= 0) list[i] = JSON.parse(JSON.stringify(demo));
+              else list.push(JSON.parse(JSON.stringify(demo)));
+            }
+          } else {
+            persistedState.procurementPlans = JSON.parse(JSON.stringify(SUPPLEMENT_DEMO_DATA.plans));
+          }
+        }
         if (version < 46) {
           // v45→v46：🆕 发票管理直传登记上线——直传演示发票全量注入（模块首版）：
           // MI-01/02 广告策划费专票 PDF+XML 成对（发票号码 25301100005555666677，价税合计 5000/税额 283.02，不挂付款单）

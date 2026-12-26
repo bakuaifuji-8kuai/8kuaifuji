@@ -10,7 +10,7 @@
  *    不覆盖用户自建数据。
  *
  * 业务链路一览：
- *  计划线：PL-DEMO2-01..05（pending/returned/rejected_by_modify/filing-approved/draft）
+ *  计划线（需求 #23 双部门填报）：PL-DEMO2-01 dept_pending（月度，绿列已填待综合部确认）/02 returned /03 rejected_by_modify /04 filing-approved（报备制备案确认）/05 annual-draft（新分工：准备/采购阶段留空）/06 monthly-draft（绿列完整示例）
  *  需求线（立项四状态）：
  *    DEMO2-DEM-01..04 approved 待立项（物资清单外/服务/工程施工/非工程货物）
  *    DEMO2-DEM-05..06 confirm_pending 立项审批中（清单内物资/服务）
@@ -44,6 +44,7 @@ import type {
 // ====================================================================
 export const SUPPLEMENT_PLANS: ProcurementPlan[] = [
   {
+    // 需求 #23 双部门流转演示：需求部门已填绿色列并提交 → dept_pending，白列待综合管理部补填
     id: 'PL-DEMO2-01',
     planNo: 'CGJH202610001',
     planType: 'monthly',
@@ -51,13 +52,39 @@ export const SUPPLEMENT_PLANS: ProcurementPlan[] = [
     year: '2026',
     month: '10',
     department: '会展运营部',
-    status: 'pending',
+    status: 'dept_pending',
     createTime: '2026-10-08 09:15:00',
     creator: '张三',
-    currentNodeName: '部门负责人审批',
+    currentNodeName: '综合管理部确认',
+    remark: '需求部门已填报绿色列，待综合管理部确认补填白色列后送审批',
     details: [
-      { id: 'PLD-DEMO2-01-1', planId: 'PL-DEMO2-01', seq: 1, projectName: '11月车展临时围挡及导视制作', projectNature: '工程类/货物（含材料和设备）', projectOverview: '车展展馆外围围挡、入口导视牌一批', budgetAmount: 18.5, userRequirementDocDate: '2026-10-12', budgetApprovalDate: '2026-10-15', contractReviewDate: '2026-10-18', planProcurementStartDate: '2026-10-20', planProcurementEndDate: '2026-10-28' },
-      { id: 'PLD-DEMO2-01-2', planId: 'PL-DEMO2-01', seq: 2, projectName: '展会志愿者餐饮保障服务', projectNature: '非工程类/服务', projectOverview: '展期 5 天志愿者及工作人员午餐', budgetAmount: 6.2, planProcurementStartDate: '2026-10-22', planProcurementEndDate: '2026-10-30' },
+      {
+        id: 'PLD-DEMO2-01-1', planId: 'PL-DEMO2-01', seq: 1,
+        // ===== 🟩 需求部门填报（绿色列）=====
+        projectName: '11月车展临时围挡及导视制作', projectNature: '工程类/货物（含材料和设备）',
+        projectOverview: '车展展馆外围围挡、入口导视牌一批', budgetAmount: 18.5,
+        initProjectName: '2026年秋季车展筹备项目', projectImplementDept: '会展运营部',
+        procurementLeadDept: '会展运营部', contractSubject: '会展中心（自营主体）',
+        planName: '11月车展临时围挡及导视制作计划', fundingSource: '企业自筹',
+        hasResourcePool: '否', projectManager: '张三', isFrameworkAgreement: '否',
+        monthlyProcurementMethod: '询比采购-邀请', supplierCollectionMethod: '邀请',
+        invitedSupplierUnits: '速达广告、新视野广告', isDownstreamPurchase: '否',
+        plannedStartDate: '2026-10-20', plannedCompletionDate: '2026-10-28',
+        userRequirementDocDate: '2026-10-12', budgetApprovalDate: '2026-10-15', contractReviewDate: '2026-10-18',
+        // ===== ⬜ 白色列（综合管理部待填）——演示单留空 =====
+      },
+      {
+        id: 'PLD-DEMO2-01-2', planId: 'PL-DEMO2-01', seq: 2,
+        projectName: '展会志愿者餐饮保障服务', projectNature: '非工程类/服务',
+        projectOverview: '展期 5 天志愿者及工作人员午餐', budgetAmount: 6.2,
+        initProjectName: '秋季展会运营保障项目', projectImplementDept: '会展运营部',
+        procurementLeadDept: '会展运营部', contractSubject: '会展中心（自营主体）',
+        planName: '展会志愿者餐饮保障服务计划', fundingSource: '企业自筹',
+        hasResourcePool: '是', projectManager: '张三', isFrameworkAgreement: '否',
+        monthlyProcurementMethod: '直接采购（单项合同估算价＜30万元）', directPurchaseScenario: '集团内部单位间直接采购',
+        isDownstreamPurchase: '否',
+        plannedStartDate: '2026-10-22', plannedCompletionDate: '2026-10-30',
+      },
     ],
   },
   {
@@ -74,7 +101,18 @@ export const SUPPLEMENT_PLANS: ProcurementPlan[] = [
     currentNodeName: '起草人修改',
     remark: '审批退回：预算明细需拆分为硬件与服务两部分后重报',
     details: [
-      { id: 'PLD-DEMO2-02-1', planId: 'PL-DEMO2-02', seq: 1, projectName: '机房网络设备维保续约', projectNature: '非工程类/服务', projectOverview: '核心交换机/防火墙年度维保', budgetAmount: 22, planProcurementStartDate: '2026-10-10', planProcurementEndDate: '2026-11-10' },
+      {
+        id: 'PLD-DEMO2-02-1', planId: 'PL-DEMO2-02', seq: 1,
+        projectName: '机房网络设备维保续约', projectNature: '非工程类/服务',
+        projectOverview: '核心交换机/防火墙年度维保', budgetAmount: 22,
+        initProjectName: '机房基础设施运维项目', projectImplementDept: '信息技术部',
+        procurementLeadDept: '信息技术部', contractSubject: '会展中心（自营主体）',
+        planName: '机房网络设备维保续约计划', fundingSource: '企业自筹',
+        hasResourcePool: '是', projectManager: '孙七', isFrameworkAgreement: '否',
+        monthlyProcurementMethod: '询比采购-邀请', supplierCollectionMethod: '邀请',
+        invitedSupplierUnits: '网维科技、安讯服务', isDownstreamPurchase: '否',
+        plannedStartDate: '2026-10-10', plannedCompletionDate: '2026-11-10',
+      },
     ],
   },
   {
@@ -91,7 +129,18 @@ export const SUPPLEMENT_PLANS: ProcurementPlan[] = [
     isModifiedDuringApproval: true,
     remark: '审批过程中被修改后驳回：宣传渠道调整，本计划不予立项',
     details: [
-      { id: 'PLD-DEMO2-03-1', planId: 'PL-DEMO2-03', seq: 1, projectName: '秋季展会户外广告投放', projectNature: '非工程类/服务', projectOverview: '地铁灯箱+公交站台广告 4 周', budgetAmount: 35, planProcurementStartDate: '2026-09-20', planProcurementEndDate: '2026-10-20' },
+      {
+        id: 'PLD-DEMO2-03-1', planId: 'PL-DEMO2-03', seq: 1,
+        projectName: '秋季展会户外广告投放', projectNature: '非工程类/服务',
+        projectOverview: '地铁灯箱+公交站台广告 4 周', budgetAmount: 35,
+        initProjectName: '秋季展会展前宣传推广项目', projectImplementDept: '市场推广部',
+        procurementLeadDept: '市场推广部', contractSubject: '会展中心（自营主体）',
+        planName: '秋季展会户外广告投放计划', fundingSource: '企业自筹',
+        hasResourcePool: '否', projectManager: '李四', isFrameworkAgreement: '否',
+        monthlyProcurementMethod: '询比采购-公开（单项合同估算价≥30万元）', supplierCollectionMethod: '公开',
+        isDownstreamPurchase: '否',
+        plannedStartDate: '2026-09-20', plannedCompletionDate: '2026-10-20',
+      },
     ],
   },
   {
@@ -107,9 +156,25 @@ export const SUPPLEMENT_PLANS: ProcurementPlan[] = [
     creator: '赵六',
     approveTime: '2026-10-07 09:00:00',
     approver: '系统（报备备案）',
+    confirmUser: '李综合',
+    confirmTime: '2026-10-07 08:30:00',
+    confirmRemark: '报备制计划，白色列已由综合管理部备案补填，同意备案留存',
     remark: '报备制月度计划，备案留存',
     details: [
-      { id: 'PLD-DEMO2-04-1', planId: 'PL-DEMO2-04', seq: 1, projectName: '办公区绿植租摆（月度）', projectNature: '非工程类/服务', projectOverview: '公共区域绿植养护与更换', budgetAmount: 0.8, planProcurementStartDate: '2026-10-01', planProcurementEndDate: '2026-10-31' },
+      {
+        id: 'PLD-DEMO2-04-1', planId: 'PL-DEMO2-04', seq: 1,
+        // 🟩 绿色列（需求部门已填）
+        projectName: '办公区绿植租摆（月度）', projectNature: '非工程类/服务',
+        projectOverview: '公共区域绿植养护与更换', budgetAmount: 0.8,
+        initProjectName: '办公环境维护项目', projectImplementDept: '行政后勤部',
+        procurementLeadDept: '行政后勤部', contractSubject: '会展中心（自营主体）',
+        planName: '办公区绿植租摆月度计划', fundingSource: '企业自筹',
+        hasResourcePool: '否', projectManager: '赵六', isFrameworkAgreement: '否',
+        monthlyProcurementMethod: '电子商城采购', isDownstreamPurchase: '否',
+        plannedStartDate: '2026-10-01', plannedCompletionDate: '2026-10-31',
+        // ⬜ 白色列（综合管理部备案时已确认）
+        isEntrustAgent: false,
+      },
     ],
   },
   {
@@ -122,9 +187,38 @@ export const SUPPLEMENT_PLANS: ProcurementPlan[] = [
     status: 'draft',
     createTime: '2026-10-14 16:20:00',
     creator: '周八',
-    remark: '2027 年度采购计划编制草稿',
+    remark: '2027 年度采购计划编制草稿（需求部门仅填项目基本信息与前置阶段，采购方式非必填；准备阶段/采购阶段由综合管理部确认时补填）',
     details: [
-      { id: 'PLD-DEMO2-05-1', planId: 'PL-DEMO2-05', seq: 1, projectName: '2027 年度展会 IT 设备框架采购', projectNature: '工程类/货物（含材料和设备）', projectOverview: '笔记本、显示设备、网络设备年度框架', budgetAmount: 260, planProcurementStartDate: '2027-01-15', planProcurementEndDate: '2027-02-28' },
+      { id: 'PLD-DEMO2-05-1', planId: 'PL-DEMO2-05', seq: 1, projectName: '2027 年度展会 IT 设备框架采购', projectNature: '工程类/货物（含材料和设备）', projectOverview: '笔记本、显示设备、网络设备年度框架', budgetAmount: 260, userRequirementDocDate: '2026-11-30', budgetApprovalDate: '2026-12-10', contractReviewDate: '2026-12-20' },
+    ],
+  },
+  {
+    // 需求 #23：月度草稿演示单——完整绿色列示例（需求部门编制中，白列留空）
+    id: 'PL-DEMO2-06',
+    planNo: 'CGJH202611001',
+    planType: 'monthly',
+    planMode: 'approval',
+    year: '2026',
+    month: '11',
+    department: '会展运营部',
+    status: 'draft',
+    createTime: '2026-11-02 10:30:00',
+    creator: '张三',
+    remark: '12 月年会保障月度计划编制草稿（绿色列示例：需求部门填报）',
+    details: [
+      {
+        id: 'PLD-DEMO2-06-1', planId: 'PL-DEMO2-06', seq: 1,
+        projectName: '12月年会舞台搭建及音响租赁', projectNature: '工程类/货物（含材料和设备）',
+        projectOverview: '年会主舞台搭建、灯光音响设备租赁及现场技术服务', budgetAmount: 45,
+        initProjectName: '2026年度员工年会项目', projectImplementDept: '会展运营部',
+        procurementLeadDept: '会展运营部', contractSubject: '会展中心（自营主体）',
+        planName: '12月年会舞台搭建及音响租赁计划', fundingSource: '企业自筹',
+        hasResourcePool: '是', projectManager: '张三', isFrameworkAgreement: '否',
+        monthlyProcurementMethod: '询比采购-公开（单项合同估算价≥30万元）', supplierCollectionMethod: '公开',
+        isDownstreamPurchase: '否',
+        plannedStartDate: '2026-12-01', plannedCompletionDate: '2026-12-18',
+        userRequirementDocDate: '2026-11-10', budgetApprovalDate: '2026-11-15', contractReviewDate: '2026-11-20',
+      },
     ],
   },
 ];

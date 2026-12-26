@@ -53,6 +53,7 @@ import ExhibitionRequisitionDetailReport from "@/pages/Report/ExhibitionRequisit
 import BusinessFlowChart from "@/pages/Report/BusinessFlowChart";
 // 采购管理模块
 import ProcurementPlanPage from "@/pages/Procurement/ProcurementPlanPage";
+import ProcurementPlanConfirmPage from "@/pages/Procurement/ProcurementPlanConfirmPage";
 import ProcurementDemandPage from "@/pages/Procurement/ProcurementDemandPage";
 import ProcurementDemandConfirmPage from "@/pages/Procurement/ProcurementDemandConfirmPage";
 import ProcurementDemandLedgerPage from "@/pages/Procurement/ProcurementDemandLedgerPage";
@@ -177,6 +178,7 @@ export default function App() {
 
           {/* 采购管理 */}
           <Route path="procurement/plan" element={<ProcurementPlanPage />} />
+          <Route path="procurement/plan-confirm" element={<ProcurementPlanConfirmPage />} />
           <Route path="procurement/plan-summary" element={<ProcurementPlanSummaryPage />} />
           <Route path="procurement/flow-instance" element={<ApprovalFlowInstancePage />} />
           <Route path="procurement/demand" element={<ProcurementDemandPage />} />

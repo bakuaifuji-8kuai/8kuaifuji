@@ -9,6 +9,25 @@ import { PROCUREMENT_HELP } from '@/constants/procurementHelp';
 
 type GroupBy = 'department' | 'category' | 'period';
 
+// 需求 #23：两部门流转状态标签
+const PLAN_STATUS_LABEL: Record<string, string> = {
+  draft: '草稿',
+  dept_pending: '待综合部确认',
+  pending: '待审批',
+  approved: '已审批',
+  returned: '已退回',
+  rejected_by_modify: '已驳回',
+  archived: '已归档',
+};
+const PLAN_STATUS_CLS: Record<string, string> = {
+  draft: 'bg-slate-100 text-slate-500',
+  dept_pending: 'bg-blue-50 text-blue-600',
+  pending: 'bg-amber-50 text-amber-600',
+  approved: 'bg-emerald-50 text-emerald-600',
+  returned: 'bg-rose-50 text-rose-600',
+  rejected_by_modify: 'bg-rose-50 text-rose-600',
+};
+
 export default function ProcurementPlanSummaryPage() {
   const procurementPlans = useStore((s) => s.procurementPlans);
 
@@ -18,6 +37,7 @@ export default function ProcurementPlanSummaryPage() {
   const [filterType, setFilterType] = useState('');
   const [filterMode, setFilterMode] = useState('');
   const [filterDepartment, setFilterDepartment] = useState('');
+  const [filterStatus, setFilterStatus] = useState(''); // 需求 #23：两部门流转状态筛选
   const [groupBy, setGroupBy] = useState<GroupBy>('department');
   const [viewMode, setViewMode] = useState<'summary' | 'detail'>('summary');
 
@@ -36,13 +56,14 @@ export default function ProcurementPlanSummaryPage() {
       if (filterType && p.planType !== filterType) return false;
       if (filterMode && (p.planMode || 'approval') !== filterMode) return false;
       if (filterDepartment && p.department !== filterDepartment) return false;
+      if (filterStatus && p.status !== filterStatus) return false;
       return true;
     });
-  }, [procurementPlans, filterYear, filterMonth, filterType, filterMode, filterDepartment]);
+  }, [procurementPlans, filterYear, filterMonth, filterType, filterMode, filterDepartment, filterStatus]);
 
   // 汇总统计数据
   const summary = useMemo(() => {
-    const allDetails: (ProcurementPlanDetail & { _planNo: string; _department: string; _planType: string; _planMode: string; _year: string; _month: string })[] = [];
+    const allDetails: (ProcurementPlanDetail & { _planNo: string; _department: string; _planType: string; _planMode: string; _year: string; _month: string; _status: string })[] = [];
     filteredPlans.forEach((p) => {
       p.details.forEach((d) => {
         allDetails.push({
@@ -53,6 +74,7 @@ export default function ProcurementPlanSummaryPage() {
           _planMode: p.planMode || 'approval',
           _year: p.year,
           _month: p.month || '',
+          _status: p.status,
         });
       });
     });
@@ -175,20 +197,24 @@ export default function ProcurementPlanSummaryPage() {
   // 导出明细
   const handleExportDetail = () => {
     const headers = [
-      '序号', '计划方式', '计划类型', '时间', '需求部门', '项目名称', '项目类别', '项目概况', '项目估（预）算（元）',
+      '序号', '计划方式', '计划类型', '时间', '需求部门', '状态', '项目名称', '项目类别', '项目概况', '项目估（预）算（元）',
+      '招采方式 / 采购方式',
       '用户需求书编制计划完成时间', '预算编制审批计划完成时间', '合同前置审核计划完成时间',
-      '需求审批全套佐证资料', '采购方式',
-      '计划采购启动时间', '计划采购完成时间', '备注'
+      '计划启动时间', '计划完成时间', '备注'
     ];
     const rows = summary.allDetails.map((d) => {
       const period = d._planType === 'annual' ? `${d._year}年` : `${d._year}年${d._month}月`;
       const planModeLabel = d._planMode === 'filing' ? '报备制' : '审批制';
       const planTypeLabel = d._planMode === 'filing' ? '—' : (d._planType === 'annual' ? '年度计划' : '月度计划');
+      const methodLabel = (d._planType === 'monthly' ? d.monthlyProcurementMethod : d.procurementMethod) || '';
+      const startDate = (d._planType === 'monthly' ? d.plannedStartDate : d.planProcurementStartDate) || '';
+      const endDate = (d._planType === 'monthly' ? d.plannedCompletionDate : d.planProcurementEndDate) || '';
       return [
-        d.seq, planModeLabel, planTypeLabel, period, d._department, d.projectName, d.projectNature || '', d.projectOverview || '',
-        d.budgetAmount.toFixed(2), d.userRequirementDocDate || '', d.budgetApprovalDate || '',
-        d.contractReviewDate || '', d.approvalSupportDocs || '', d.procurementMethod || '',
-        d.planProcurementStartDate || '', d.planProcurementEndDate || '', d.remark || ''
+        d.seq, planModeLabel, planTypeLabel, period, d._department, PLAN_STATUS_LABEL[d._status] || d._status || '',
+        d.projectName, d.projectNature || '', d.projectOverview || '',
+        d.budgetAmount.toFixed(2), methodLabel,
+        d.userRequirementDocDate || '', d.budgetApprovalDate || '',
+        d.contractReviewDate || '', startDate, endDate, d.remark || ''
       ];
     });
     const csv = [
@@ -229,6 +255,7 @@ export default function ProcurementPlanSummaryPage() {
           setFilterType('');
           setFilterMode('');
           setFilterDepartment('');
+          setFilterStatus('');
         }}
       >
         <SearchField label="年份" placeholder="如 2026" value={filterYear} onChange={setFilterYear} />
@@ -261,6 +288,20 @@ export default function ProcurementPlanSummaryPage() {
           onChange={setFilterDepartment}
           type="select"
           options={[{ value: '', label: '全部' }, ...allDepartments.map((d) => ({ value: d, label: d }))]}
+        />
+        <SearchField
+          label="状态"
+          value={filterStatus}
+          onChange={setFilterStatus}
+          type="select"
+          options={[
+            { value: '', label: '全部' },
+            { value: 'draft', label: '草稿' },
+            { value: 'dept_pending', label: '待综合部确认' },
+            { value: 'pending', label: '待审批' },
+            { value: 'approved', label: '已审批' },
+            { value: 'returned', label: '已退回' },
+          ]}
         />
       </SearchBar>
 
@@ -393,7 +434,7 @@ export default function ProcurementPlanSummaryPage() {
             <div className="p-8 text-center text-[#909399] text-sm">暂无明细数据</div>
           ) : (
             <div className="max-h-[600px] overflow-auto">
-              <table className="w-full" style={{ minWidth: '1200px' }}>
+              <table className="w-full" style={{ minWidth: '1400px' }}>
                 <thead className="bg-[#f5f7fa] sticky top-0">
                   <tr>
                     <th className="px-2 py-2 text-xs text-center">序号</th>
@@ -401,15 +442,17 @@ export default function ProcurementPlanSummaryPage() {
                     <th className="px-2 py-2 text-xs text-center">计划类型</th>
                     <th className="px-2 py-2 text-xs text-center">时间</th>
                     <th className="px-2 py-2 text-xs text-left">需求部门</th>
+                    <th className="px-2 py-2 text-xs text-center">状态</th>
                     <th className="px-2 py-2 text-xs text-left">项目名称</th>
                     <th className="px-2 py-2 text-xs text-left">项目类别</th>
                     <th className="px-2 py-2 text-xs text-left">项目概况</th>
                     <th className="px-2 py-2 text-xs text-right">项目估（预）算（元）</th>
+                    <th className="px-2 py-2 text-xs text-center bg-[#dcfce7]">招采方式 / 采购方式</th>
                     <th className="px-2 py-2 text-xs text-center bg-[#fef3c7]">用户需求书编制计划完成时间</th>
                     <th className="px-2 py-2 text-xs text-center bg-[#fef3c7]">预算编制审批计划完成时间</th>
                     <th className="px-2 py-2 text-xs text-center bg-[#fef3c7]">合同前置审核计划完成时间</th>
-                    <th className="px-2 py-2 text-xs text-center bg-[#dbeafe]">计划采购启动时间</th>
-                    <th className="px-2 py-2 text-xs text-center bg-[#dbeafe]">计划采购完成时间</th>
+                    <th className="px-2 py-2 text-xs text-center bg-[#dbeafe]">计划启动时间</th>
+                    <th className="px-2 py-2 text-xs text-center bg-[#dbeafe]">计划完成时间</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -418,6 +461,10 @@ export default function ProcurementPlanSummaryPage() {
                     const planModeLabel = d._planMode === 'filing' ? '报备制' : '审批制';
                     const planModeColor = d._planMode === 'filing' ? 'bg-slate-100 text-slate-600' : 'bg-indigo-100 text-indigo-600';
                     const planTypeLabel = d._planMode === 'filing' ? '—' : (d._planType === 'annual' ? '年度计划' : '月度计划');
+                    // 需求 #23：月度显示招采方式（绿列），年度显示采购方式；时间列按计划类型取对应字段
+                    const methodLabel = (d._planType === 'monthly' ? d.monthlyProcurementMethod : d.procurementMethod) || '-';
+                    const startDate = (d._planType === 'monthly' ? d.plannedStartDate : d.planProcurementStartDate) || '-';
+                    const endDate = (d._planType === 'monthly' ? d.plannedCompletionDate : d.planProcurementEndDate) || '-';
                     return (
                       <tr key={i} className="border-t border-[#ebeef5] hover:bg-[#f5f7fa]">
                         <td className="px-2 py-1.5 text-xs text-center">{d.seq || i + 1}</td>
@@ -425,15 +472,17 @@ export default function ProcurementPlanSummaryPage() {
                         <td className="px-2 py-1.5 text-xs text-center">{planTypeLabel}</td>
                         <td className="px-2 py-1.5 text-xs text-center">{period}</td>
                         <td className="px-2 py-1.5 text-xs">{d._department || '-'}</td>
+                        <td className="px-2 py-1.5 text-xs text-center"><span className={`px-1.5 py-0.5 rounded ${PLAN_STATUS_CLS[d._status] || 'bg-slate-100 text-slate-500'}`}>{PLAN_STATUS_LABEL[d._status] || d._status}</span></td>
                         <td className="px-2 py-1.5 text-xs">{d.projectName}</td>
                         <td className="px-2 py-1.5 text-xs">{d.projectNature || '-'}</td>
                         <td className="px-2 py-1.5 text-xs max-w-[150px] truncate" title={d.projectOverview || ''}>{d.projectOverview || '-'}</td>
                         <td className="px-2 py-1.5 text-xs text-right text-[#e6a23c] font-medium">{d.budgetAmount.toFixed(2)}</td>
+                        <td className="px-2 py-1.5 text-xs text-center bg-[#dcfce7]/30 max-w-[220px] truncate" title={methodLabel}>{methodLabel}</td>
                         <td className="px-2 py-1.5 text-xs text-center bg-[#fef3c7]/30">{d.userRequirementDocDate || '-'}</td>
                         <td className="px-2 py-1.5 text-xs text-center bg-[#fef3c7]/30">{d.budgetApprovalDate || '-'}</td>
                         <td className="px-2 py-1.5 text-xs text-center bg-[#fef3c7]/30">{d.contractReviewDate || '-'}</td>
-                        <td className="px-2 py-1.5 text-xs text-center bg-[#dbeafe]/30">{d.planProcurementStartDate || '-'}</td>
-                        <td className="px-2 py-1.5 text-xs text-center bg-[#dbeafe]/30">{d.planProcurementEndDate || '-'}</td>
+                        <td className="px-2 py-1.5 text-xs text-center bg-[#dbeafe]/30">{startDate}</td>
+                        <td className="px-2 py-1.5 text-xs text-center bg-[#dbeafe]/30">{endDate}</td>
                       </tr>
                     );
                   })}
