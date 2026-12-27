@@ -1291,7 +1291,7 @@
 
 需求 #24：新增调拨出库页「作业项汇总」增加作业项目总数/调拨领料总数可点击查看汇总明细
 提出日期：2026-12-27
-状态：进行中
+状态：已完成
 
 需求原文：
 > 你读取会展项目源码。这就是会展仓库管理模块网页版的实际开发开发出来的项目。
@@ -1335,11 +1335,14 @@
 
 执行记录：
 - 2026-12-27：需求提出，现状调研（ExhibitionTransferOutbound.tsx + exhibition-web 实际项目源码），两轮 AskUserQuestion 澄清口径并拍板方案 A，进入编码
-- （编码进行中，待补）
+- 2026-12-27：编码完成——ExhibitionTransferOutbound.tsx：新增 workItemQtyTotal（Σ 作业项作业数量）与 materialSummary（按 productId 去重聚合：物资名称/规格/单位/合计数量，含无工单手工物资）；作业项汇总统计条原「已选 N 项 · 合计 M 种物资」升级为两个可点击统计块「作业项目总数 N 项 · 作业数量合计 X」「调拨领料总数 M 种 · 数量合计 Y 件」（按钮阻止冒泡不触发抽屉折叠）；新增「各作业项汇总」Modal（序号/作业项目/汇总数量/来源工单号+合计行）与「各调拨领料物资汇总」Modal（序号/物资名称/规格/单位/汇总调拨数量+合计行）；helpContent 新增「作业项汇总与汇总明细」章节；changelog 2026-12-27 组追加调拨出库条目；tsc 通过、build 通过
+- 2026-12-27：commit 039806e（编码）+ 125deaa（changelog hash 回填）；COS 部署成功（140/140，index.html no-cache+inline；线上资源已更新为 index-BAMSYLqd.js）；GitHub push（main 039806e/125deaa 等 + gh-pages 0c68f55）因本机代理未启动暂挂起，待代理恢复后补推
 
 改动清单：
-- （编码后回填）
+- src/pages/Stock/ExhibitionTransferOutbound.tsx — 修改 — 统计条两个可点击总数块 + workItemQtyTotal/materialSummary 计算 + 两个汇总 Modal + helpContent 新章节
+- src/constants/changelog.ts — 修改 — 2026-12-27 组追加调拨出库条目（commit 039806e）+ 当日摘要更新
+- docs/requirements.md — 修改 — 需求 #24 章节落盘
 
 自检结果：
-- 已完成：需求理解/现状调研/口径澄清/方案 A 拍板
-- 有遗漏：无（编码后补执行记录与自检）
+- 已完成：拆解 5 项全部落地（作业项目总数入口/调拨领料总数入口/各作业项汇总弹窗/各调拨领料物资汇总弹窗/原有逻辑不动）；口径按用户拍板（两个都展示、物资按 productId 去重、作业数量合计=Σ 作业项数量、Modal 查看、名称+数量+来源列）；tsc/build 通过；COS 线上验证通过
+- 有遗漏：GitHub 远端推送待代理恢复补推（本地 commit 齐全，COS 线上已生效，不影响功能使用）
