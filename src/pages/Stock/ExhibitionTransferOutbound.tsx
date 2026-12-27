@@ -66,6 +66,16 @@ const helpContent = {
       ]
     },
     {
+      heading: '作业项汇总与汇总明细（点击总数查看）',
+      items: [
+        '作业项汇总统计条显示两个可点击总数：①「作业项目总数 N 项 · 作业数量合计 X」——作业项按名称去重、仅统计关联工单的作业项，作业数量合计=Σ 各作业项作业数量；②「调拨领料总数 M 种 · 数量合计 Y 件」——物资按物资ID 去重（含无工单手工添加物资），数量合计=Σ 明细调拨数量',
+        '点击「作业项目总数」→ 弹窗查看各作业项汇总：序号、作业项目、汇总数量（作业数量）、来源工单号，底部合计行与统计条一致',
+        '点击「调拨领料总数」→ 弹窗查看各调拨领料物资汇总：序号、物资名称、规格、单位、汇总调拨数量（同一物资跨作业项合并为一行），底部合计行与统计条一致',
+        '弹窗数据由当前编辑中的明细实时反算，不落库；关闭弹窗不改任何数据',
+        '点击统计条上的两个总数按钮不会展开/收起抽屉；展开/收起仍点击左侧标题区'
+      ]
+    },
+    {
       heading: '出库确认',
       items: [
         '草稿状态的调拨单可点击"保存并出库确认"（弹窗底部按钮），或在列表点"出库确认"',
@@ -319,6 +329,8 @@ export default function ExhibitionTransferOutboundPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [workOrderPickerOpen, setWorkOrderPickerOpen] = useState(false);
   const [workItemExpanded, setWorkItemExpanded] = useState(false);
+  // 🆕 需求 #24：汇总明细弹窗类型（'workItem'=各作业项汇总 / 'material'=各调拨领料物资汇总 / null=关闭）
+  const [summaryModalType, setSummaryModalType] = useState<'workItem' | 'material' | null>(null);
 
   // 🆕 施工单位去重列表（从虚拟仓 constructionUnit 提取 + 从工单配置提取）
   const constructionUnits = useMemo(() => {
@@ -448,6 +460,48 @@ export default function ExhibitionTransferOutboundPage() {
     }
     return Array.from(map.values());
   }, [editItem?.details]);
+
+  // 🆕 需求 #24：作业数量合计（Σ 各作业项作业数量，与「作业项目总数」同源）
+  const workItemQtyTotal = useMemo(
+    () => workItemSummary.reduce((s, g) => s + (g.workItemQty || 0), 0),
+    [workItemSummary]
+  );
+
+  // 🆕 需求 #24：调拨领料物资汇总（按 productId 去重聚合，同一物资跨作业项合并，含无工单手工添加物资）
+  const materialSummary = useMemo(() => {
+    if (!editItem) return [] as {
+      productId: string;
+      productName: string;
+      specification: string;
+      unit: string;
+      totalQty: number;
+    }[];
+    const map = new Map<string, {
+      productId: string;
+      productName: string;
+      specification: string;
+      unit: string;
+      totalQty: number;
+    }>();
+    for (const d of editItem.details) {
+      const key = d.productId || d.productName || '';
+      if (!key) continue;
+      const existing = map.get(key);
+      if (existing) {
+        existing.totalQty += d.quantity || 0;
+      } else {
+        const p = products.find((x) => x.id === d.productId);
+        map.set(key, {
+          productId: d.productId,
+          productName: d.productName || p?.name || '',
+          specification: d.specification || p?.specification || '-',
+          unit: d.unit || p?.unit || '-',
+          totalQty: d.quantity || 0,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [editItem?.details, products]);
 
   // 汇总：库存不足的作业项数
   const shortWorkItemCount = useMemo(() => {
@@ -1131,12 +1185,33 @@ export default function ExhibitionTransferOutboundPage() {
                   <span className="text-slate-400 text-xs">暂无作业项</span>
                 ) : (
                   <>
-                    <span className="text-xs text-slate-500">
-                      已选 <b className="text-indigo-600">{workItemSummary.length}</b> 项
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      · 合计 <b className="text-indigo-600">{editItem?.details.length ?? 0}</b> 种物资
-                    </span>
+                    {/* 🆕 需求 #24：作业项目总数（作业项个数 + 作业数量合计），点击查看各作业项汇总 */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSummaryModalType('workItem');
+                      }}
+                      title="点击查看各作业项汇总数"
+                      className="text-xs text-slate-500 hover:text-indigo-600 cursor-pointer underline decoration-dotted underline-offset-2 transition-colors"
+                    >
+                      作业项目总数 <b className="text-indigo-600">{workItemSummary.length}</b> 项
+                      · 作业数量合计 <b className="text-indigo-600">{workItemQtyTotal}</b>
+                    </button>
+                    <span className="text-xs text-slate-300">|</span>
+                    {/* 🆕 需求 #24：调拨领料总数（物资种数 + 调拨数量合计），点击查看各物资汇总 */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSummaryModalType('material');
+                      }}
+                      title="点击查看各调拨领料物资汇总数"
+                      className="text-xs text-slate-500 hover:text-indigo-600 cursor-pointer underline decoration-dotted underline-offset-2 transition-colors"
+                    >
+                      调拨领料总数 <b className="text-indigo-600">{materialSummary.length}</b> 种
+                      · 数量合计 <b className="text-indigo-600">{totalQuantity}</b> 件
+                    </button>
                     {shortWorkItemCount > 0 && (
                       <span className="text-xs text-red-500">
                         · ⚠️ <b>{shortWorkItemCount}</b> 项库存不足
@@ -1555,6 +1630,115 @@ export default function ExhibitionTransferOutboundPage() {
           onlyStocked={true}
           warehouseId={editItem?.fromWarehouseId}
         />
+
+        {/* 🆕 需求 #24：各作业项汇总弹窗（点击作业项目总数打开） */}
+        <Modal
+          open={summaryModalType === 'workItem'}
+          title="各作业项汇总"
+          onClose={() => setSummaryModalType(null)}
+          footer={<DefaultButton onClick={() => setSummaryModalType(null)}>关闭</DefaultButton>}
+          width="max-w-[720px]"
+        >
+          <div className="space-y-3">
+            <div className="text-xs text-slate-500">
+              共 <b className="text-indigo-600">{workItemSummary.length}</b> 个作业项 · 作业数量合计 <b className="text-indigo-600">{workItemQtyTotal}</b>
+              <span className="ml-2 text-slate-400">（仅统计关联工单的作业项；无工单手工添加物资不计入）</span>
+            </div>
+            {workItemSummary.length === 0 ? (
+              <div className="py-8 text-center text-slate-400 text-sm">暂无作业项</div>
+            ) : (
+              <div className="border border-slate-200 rounded-lg overflow-y-auto max-h-[420px]">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-slate-600 text-xs sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2 text-left w-12">序号</th>
+                      <th className="px-3 py-2 text-left">作业项目</th>
+                      <th className="px-3 py-2 text-right w-24">汇总数量</th>
+                      <th className="px-3 py-2 text-left w-52">来源工单</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {workItemSummary.map((g, i) => (
+                      <tr key={g.workItemName} className="border-t border-slate-100 hover:bg-slate-50/60">
+                        <td className="px-3 py-2 text-slate-400">{i + 1}</td>
+                        <td className="px-3 py-2 font-medium text-slate-700">{g.workItemName}</td>
+                        <td className="px-3 py-2 text-right font-semibold text-indigo-600">{g.workItemQty}</td>
+                        <td className="px-3 py-2">
+                          {g.workOrderCodes.length > 0 ? (
+                            g.workOrderCodes.map((c) => (
+                              <span key={c} className="inline-block mr-1 mb-0.5 text-[10px] font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">
+                                {c}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-slate-300">-</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-slate-50 font-semibold text-slate-700">
+                    <tr className="border-t border-slate-200">
+                      <td className="px-3 py-2" colSpan={2}>合计（{workItemSummary.length} 项）</td>
+                      <td className="px-3 py-2 text-right text-indigo-600">{workItemQtyTotal}</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </Modal>
+
+        {/* 🆕 需求 #24：各调拨领料物资汇总弹窗（点击调拨领料总数打开） */}
+        <Modal
+          open={summaryModalType === 'material'}
+          title="各调拨领料物资汇总"
+          onClose={() => setSummaryModalType(null)}
+          footer={<DefaultButton onClick={() => setSummaryModalType(null)}>关闭</DefaultButton>}
+          width="max-w-[760px]"
+        >
+          <div className="space-y-3">
+            <div className="text-xs text-slate-500">
+              共 <b className="text-indigo-600">{materialSummary.length}</b> 种物资 · 调拨数量合计 <b className="text-indigo-600">{totalQuantity}</b> 件
+              <span className="ml-2 text-slate-400">（同一物资跨作业项合并统计，含无工单手工添加物资）</span>
+            </div>
+            {materialSummary.length === 0 ? (
+              <div className="py-8 text-center text-slate-400 text-sm">暂无物资</div>
+            ) : (
+              <div className="border border-slate-200 rounded-lg overflow-y-auto max-h-[420px]">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-slate-600 text-xs sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2 text-left w-12">序号</th>
+                      <th className="px-3 py-2 text-left">物资名称</th>
+                      <th className="px-3 py-2 text-left w-40">规格</th>
+                      <th className="px-3 py-2 text-left w-16">单位</th>
+                      <th className="px-3 py-2 text-right w-28">汇总调拨数量</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {materialSummary.map((m, i) => (
+                      <tr key={m.productId || i} className="border-t border-slate-100 hover:bg-slate-50/60">
+                        <td className="px-3 py-2 text-slate-400">{i + 1}</td>
+                        <td className="px-3 py-2 font-medium text-slate-700">{m.productName}</td>
+                        <td className="px-3 py-2 text-slate-500">{m.specification}</td>
+                        <td className="px-3 py-2 text-slate-500">{m.unit}</td>
+                        <td className="px-3 py-2 text-right font-semibold text-indigo-600">{m.totalQty}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-slate-50 font-semibold text-slate-700">
+                    <tr className="border-t border-slate-200">
+                      <td className="px-3 py-2" colSpan={4}>合计（{materialSummary.length} 种）</td>
+                      <td className="px-3 py-2 text-right text-indigo-600">{totalQuantity}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </Modal>
       </div>
     );
   }
