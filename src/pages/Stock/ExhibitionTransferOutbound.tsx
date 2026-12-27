@@ -68,9 +68,9 @@ const helpContent = {
     {
       heading: '作业项汇总与汇总明细（点击总数查看）',
       items: [
-        '作业项汇总统计条显示两个可点击总数：①「作业项目总数 N 项 · 作业数量合计 X」——作业项按名称去重、仅统计关联工单的作业项，作业数量合计=Σ 各作业项作业数量；②「调拨领料总数 M 种 · 数量合计 Y 件」——物资按物资ID 去重（含无工单手工添加物资），数量合计=Σ 明细调拨数量',
+        '作业项汇总统计条显示两个可点击总数：①「作业项目总数 N 项 · 作业数量合计 X」——作业项按名称去重、仅统计关联工单的作业项，作业数量合计=Σ 各作业项作业数量；②「调拨领料总数 电箱 X 件 · 其他 Y 件」——物资按物资ID 去重（含无工单手工添加物资），按调拨数量合计（件）拆成电箱与其他两类，不显示合计数字；电箱识别=物资名称含「电箱」（智慧电箱/配电箱/电箱…）且排除配件（名称含插销/螺丝/配件等配件词算其他）',
         '点击「作业项目总数」→ 弹窗查看各作业项汇总：序号、作业项目、汇总数量（作业数量）、来源工单号，底部合计行与统计条一致',
-        '点击「调拨领料总数」→ 弹窗查看各调拨领料物资汇总：序号、物资名称、规格、单位、汇总调拨数量（同一物资跨作业项合并为一行），底部合计行与统计条一致',
+        '点击「调拨领料总数」→ 弹窗查看各调拨领料物资汇总：序号、类别（电箱/其他徽章，电箱行排在前面）、物资名称、规格、单位、汇总调拨数量（同一物资跨作业项合并为一行），顶部小计显示 共 N 种物资 · 电箱 X 件 · 其他 Y 件，底部保留合计行',
         '弹窗数据由当前编辑中的明细实时反算，不落库；关闭弹窗不改任何数据',
         '点击统计条上的两个总数按钮不会展开/收起抽屉；展开/收起仍点击左侧标题区'
       ]
@@ -114,6 +114,14 @@ const helpContent = {
     }
   ]
 };
+
+// 🆕 需求 #25：电箱物资判定——物资名称含「电箱」（智慧电箱/配电箱/电箱…）且排除配件（名称含插销/螺丝/配件等配件词的算其他）
+const BOX_EXCLUDE_KEYWORDS = ['插销', '螺丝', '配件'];
+function isBoxMaterial(name: string): boolean {
+  const n = name || '';
+  if (!n.includes('电箱')) return false;
+  return !BOX_EXCLUDE_KEYWORDS.some((k) => n.includes(k));
+}
 
 export default function ExhibitionTransferOutboundPage() {
   const stockTransfers = useStore((s) => s.stockTransfers);
@@ -502,6 +510,21 @@ export default function ExhibitionTransferOutboundPage() {
     }
     return Array.from(map.values());
   }, [editItem?.details, products]);
+
+  // 🆕 需求 #25：调拨领料总数拆分电箱/其他（按数量合计，boxQty + otherQty = 原数量合计）
+  const boxQty = useMemo(
+    () => materialSummary.reduce((s, m) => s + (isBoxMaterial(m.productName) ? m.totalQty : 0), 0),
+    [materialSummary]
+  );
+  const otherQty = useMemo(
+    () => materialSummary.reduce((s, m) => s + (isBoxMaterial(m.productName) ? 0 : m.totalQty), 0),
+    [materialSummary]
+  );
+  // 🆕 需求 #25：弹窗物资汇总排序——电箱行排前、其他行在后（组内保持原顺序）
+  const sortedMaterialSummary = useMemo(
+    () => [...materialSummary].sort((a, b) => Number(isBoxMaterial(b.productName)) - Number(isBoxMaterial(a.productName))),
+    [materialSummary]
+  );
 
   // 汇总：库存不足的作业项数
   const shortWorkItemCount = useMemo(() => {
@@ -1199,7 +1222,7 @@ export default function ExhibitionTransferOutboundPage() {
                       · 作业数量合计 <b className="text-indigo-600">{workItemQtyTotal}</b>
                     </button>
                     <span className="text-xs text-slate-300">|</span>
-                    {/* 🆕 需求 #24：调拨领料总数（物资种数 + 调拨数量合计），点击查看各物资汇总 */}
+                    {/* 🆕 需求 #25：调拨领料总数拆分电箱/其他（去合计数字），点击查看各物资汇总 */}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1209,8 +1232,8 @@ export default function ExhibitionTransferOutboundPage() {
                       title="点击查看各调拨领料物资汇总数"
                       className="text-xs text-slate-500 hover:text-indigo-600 cursor-pointer underline decoration-dotted underline-offset-2 transition-colors"
                     >
-                      调拨领料总数 <b className="text-indigo-600">{materialSummary.length}</b> 种
-                      · 数量合计 <b className="text-indigo-600">{totalQuantity}</b> 件
+                      调拨领料总数 电箱 <b className="text-indigo-600">{boxQty}</b> 件
+                      · 其他 <b className="text-indigo-600">{otherQty}</b> 件
                     </button>
                     {shortWorkItemCount > 0 && (
                       <span className="text-xs text-red-500">
@@ -1700,8 +1723,8 @@ export default function ExhibitionTransferOutboundPage() {
         >
           <div className="space-y-3">
             <div className="text-xs text-slate-500">
-              共 <b className="text-indigo-600">{materialSummary.length}</b> 种物资 · 调拨数量合计 <b className="text-indigo-600">{totalQuantity}</b> 件
-              <span className="ml-2 text-slate-400">（同一物资跨作业项合并统计，含无工单手工添加物资）</span>
+              共 <b className="text-indigo-600">{materialSummary.length}</b> 种物资 · 电箱 <b className="text-indigo-600">{boxQty}</b> 件 · 其他 <b className="text-indigo-600">{otherQty}</b> 件
+              <span className="ml-2 text-slate-400">（同一物资跨作业项合并统计，含无工单手工添加物资；物资名称含「电箱」且不含插销/螺丝等配件词的算电箱）</span>
             </div>
             {materialSummary.length === 0 ? (
               <div className="py-8 text-center text-slate-400 text-sm">暂无物资</div>
@@ -1711,6 +1734,7 @@ export default function ExhibitionTransferOutboundPage() {
                   <thead className="bg-slate-50 text-slate-600 text-xs sticky top-0">
                     <tr>
                       <th className="px-3 py-2 text-left w-12">序号</th>
+                      <th className="px-3 py-2 text-left w-16">类别</th>
                       <th className="px-3 py-2 text-left">物资名称</th>
                       <th className="px-3 py-2 text-left w-40">规格</th>
                       <th className="px-3 py-2 text-left w-16">单位</th>
@@ -1718,19 +1742,29 @@ export default function ExhibitionTransferOutboundPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {materialSummary.map((m, i) => (
-                      <tr key={m.productId || i} className="border-t border-slate-100 hover:bg-slate-50/60">
-                        <td className="px-3 py-2 text-slate-400">{i + 1}</td>
-                        <td className="px-3 py-2 font-medium text-slate-700">{m.productName}</td>
-                        <td className="px-3 py-2 text-slate-500">{m.specification}</td>
-                        <td className="px-3 py-2 text-slate-500">{m.unit}</td>
-                        <td className="px-3 py-2 text-right font-semibold text-indigo-600">{m.totalQty}</td>
-                      </tr>
-                    ))}
+                    {sortedMaterialSummary.map((m, i) => {
+                      const isBox = isBoxMaterial(m.productName);
+                      return (
+                        <tr key={m.productId || i} className="border-t border-slate-100 hover:bg-slate-50/60">
+                          <td className="px-3 py-2 text-slate-400">{i + 1}</td>
+                          <td className="px-3 py-2">
+                            {isBox ? (
+                              <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700">电箱</span>
+                            ) : (
+                              <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500">其他</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 font-medium text-slate-700">{m.productName}</td>
+                          <td className="px-3 py-2 text-slate-500">{m.specification}</td>
+                          <td className="px-3 py-2 text-slate-500">{m.unit}</td>
+                          <td className="px-3 py-2 text-right font-semibold text-indigo-600">{m.totalQty}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                   <tfoot className="bg-slate-50 font-semibold text-slate-700">
                     <tr className="border-t border-slate-200">
-                      <td className="px-3 py-2" colSpan={4}>合计（{materialSummary.length} 种）</td>
+                      <td className="px-3 py-2" colSpan={5}>合计（{materialSummary.length} 种）</td>
                       <td className="px-3 py-2 text-right text-indigo-600">{totalQuantity}</td>
                     </tr>
                   </tfoot>
