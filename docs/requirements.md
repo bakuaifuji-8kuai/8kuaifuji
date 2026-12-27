@@ -1408,7 +1408,7 @@
 
 需求 #26：作业项汇总统计同步按电箱/其他拆分显示（作业项名称含「电箱」）
 提出日期：2026-12-27
-状态：进行中
+状态：已完成
 
 需求原文：
 > 作业项中的电箱在统计时，也要做同样的处理。理解需求，给我方案。
@@ -1446,10 +1446,16 @@
 
 执行记录：
 - 2026-12-27：需求提出，AskUserQuestion 两轮澄清（电箱=名称含电箱、按项数拆分、弹窗同步分类、方案 A、弹窗小计按项数），落盘需求 #26 章节，进入编码
+- 2026-12-27：编码完成（4acfbe9），npx tsc --noEmit 通过，npm run build 构建成功，changelog hash 回填 fba5add
+- 2026-12-27：COS 部署 140/140 成功（线上 index-oZmefhoM.js 校验通过：统计条「作业项目总数 电箱 X 项 · 其他 Y 项」、isBoxWorkItem 编译函数、弹窗小计/类别列/电箱橙色徽章/其他灰色徽章/排序/colSpan=3 合计行均在）；GitHub main 推送 fba5add、gh-pages 0e9c31b forced update，Actions 部署成功，Pages 线上 JS（index-C8weRH4E.js）校验通过
+- 2026-12-27：回填需求文档执行记录/改动清单/自检结果
 
 改动清单：
-- （编码后回填）
+- src/pages/Stock/ExhibitionTransferOutbound.tsx — 修改 — 新增 isBoxWorkItem 电箱作业项判定（名称含「电箱」）；新增 boxItemCount/otherItemCount/sortedWorkItemSummary 计算；统计条「作业项目总数」改「电箱 X 项 · 其他 Y 项」（按项数，去作业数量合计）；各作业项汇总弹窗顶部小计改「共 N 个作业项 · 电箱 X 项 · 其他 Y 项」、表格加「类别」列（电箱橙色徽章/其他灰色徽章）、电箱作业项排前、tfoot colSpan 2→3（保留合计行：作业数量合计）；helpContent「作业项汇总与汇总明细」章节同步作业项电箱/其他口径
+- src/constants/changelog.ts — 修改 — 2026-12-27 组追加调拨出库条目（4acfbe9）+ 当日摘要补需求 #26
+- src/constants/changelog.generated.ts — 修改 — 构建自动生成
+- docs/requirements.md — 修改 — 需求 #26 章节落盘与执行记录/改动清单/自检结果回填
 
 自检结果：
-- 已完成：需求理解/口径澄清/方案 A 拍板
-- 有遗漏：无（编码后补执行记录与自检）
+- 已完成：需求拆解 4 条全部落地——①统计块改「作业项目总数 电箱 X 项 · 其他 Y 项」，X+Y=原作业项总数 N，点击仍弹窗；②isBoxWorkItem 作业项名称含「电箱」算电箱（电箱220V室内/室外、电箱380V/400A、电箱配置等），智慧模块/智能模块/音响调试等算其他；③弹窗顶部小计按项数拆分、加「类别」列徽章、电箱作业项排前、底部合计行保留（colSpan=3，作业数量合计不变）；④调拨领料总数块（#25）/作业项折叠抽屉表格/库存不足与未配置计数/底部栏/明细编辑逻辑未动；tsc/build 通过，COS/GitHub main/gh-pages/Actions Pages 线上校验通过
+- 有遗漏：无
