@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-26 07:51 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-27 08:19 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-12-27",
     "entries": [
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "需求#23 执行记录与自检回填+重复章节合并",
+        "commit": "d1c946f"
+      },
       {
         "type": "docs",
         "scope": "招采",
@@ -1178,7 +1184,7 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-26 07:51';
+export const AUTO_GENERATED_AT = '2026-12-27 08:19';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
