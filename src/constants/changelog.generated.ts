@@ -1,11 +1,17 @@
 // ⚠️ 此文件由 scripts/gen-changelog.cjs 构建时自动生成（数据源：git log），请勿手改
-// 生成时间：2026-12-27 09:08 · 统计范围：2026-10-12 起 · git 解析成功
+// 生成时间：2026-12-27 10:09 · 统计范围：2026-10-12 起 · git 解析成功
 import type { ChangeDay } from './changelog';
 
 export const AUTO_CHANGELOG: ChangeDay[] = [
   {
     "date": "2026-12-27",
     "entries": [
+      {
+        "type": "docs",
+        "scope": "采购需求",
+        "title": "需求#25 执行记录与自检回填",
+        "commit": "4544b98"
+      },
       {
         "type": "docs",
         "scope": "采购需求",
@@ -1179,18 +1185,12 @@ export const AUTO_CHANGELOG: ChangeDay[] = [
         "scope": "采购需求",
         "title": "验收弹窗合同卡不显示 + 确认状态需求补 contractId",
         "commit": "6b3833e"
-      },
-      {
-        "type": "feat",
-        "scope": "合同",
-        "title": "新增自办展与合办展合同入口，修复 ContractLedgerPage 合同类型统计",
-        "commit": "6ff5a74"
       }
     ]
   }
 ];
 
-export const AUTO_GENERATED_AT = '2026-12-27 09:08';
+export const AUTO_GENERATED_AT = '2026-12-27 10:09';
 
 // 功能说明防过期护栏：构建时检测「最近触碰页面代码的功能提交」是否晚于 procurementHelp.ts 最后更新
 export const HELP_STALE = {
